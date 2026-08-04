@@ -207,6 +207,22 @@ describe('invoice modification', () => {
   });
 });
 
+describe('channel partner proxying', () => {
+  it('omits the proxy header when acting as the tenant itself', async () => {
+    const { adapter, seen } = stub(200, {});
+    const client = new OneBillClient({ ...CONFIG, adapter });
+    await client.getUserRoles();
+    expect(seen[0].headers.proxy_accountNumber).toBeUndefined();
+  });
+
+  it('sends proxy_accountNumber when acting for a dealer brand', async () => {
+    const { adapter, seen } = stub(200, {});
+    const client = new OneBillClient({ ...CONFIG, proxyAccountNumber: 'TVC001', adapter });
+    await client.getUserRoles();
+    expect(seen[0].headers.proxy_accountNumber).toBe('TVC001');
+  });
+});
+
 describe('config normalisation', () => {
   it('strips a trailing slash from the host', async () => {
     const { adapter, seen } = stub(200, {});

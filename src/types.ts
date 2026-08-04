@@ -25,6 +25,13 @@ export interface OneBillConfig {
   clientSecret: string;
   /** X-OB-Tenant-Identifier; defaults to clientId when unset. */
   tenantId: string;
+  /**
+   * Optional `proxy_accountNumber`. OneBill lets one top-level login act on
+   * behalf of a channel partner, which is how a dealer brand (TVC, Tech4Life)
+   * is addressed without a separate credential. Unset means the tenant's own
+   * top-level scope.
+   */
+  proxyAccountNumber?: string;
 }
 
 /** A user's OneBill session, obtained through the password grant. */

@@ -34,6 +34,7 @@ export function readTenantConfig(env: NodeJS.ProcessEnv = process.env): OneBillC
     clientId: clientId as string,
     clientSecret: clientSecret as string,
     tenantId: env.ONEBILL_TENANT_ID || (clientId as string),
+    proxyAccountNumber: env.ONEBILL_PROXY_ACCOUNT || undefined,
   };
 }
 

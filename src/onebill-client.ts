@@ -55,6 +55,7 @@ export class OneBillClient {
       clientId: options.clientId,
       clientSecret: options.clientSecret,
       tenantId: options.tenantId || options.clientId,
+      proxyAccountNumber: options.proxyAccountNumber,
     };
     this.session = options.session;
     this.http = axios.create({
@@ -76,6 +77,11 @@ export class OneBillClient {
       Accept: 'application/json',
       'Content-Type': 'application/json',
       'X-OB-Tenant-Identifier': this.config.tenantId,
+      // Present only when acting for a channel partner; OneBill treats the
+      // header's absence as "the tenant itself", not as an empty partner.
+      ...(this.config.proxyAccountNumber
+        ? { proxy_accountNumber: this.config.proxyAccountNumber }
+        : {}),
       ...extra,
     };
     if (this.session?.accessToken) {

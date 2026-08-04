@@ -74,3 +74,11 @@ user credential is wrong. That distinction is the fastest triage you have.
   and promote to a named tool once the path is confirmed.
 - **`OrderService` is assumed.** It appeared in exploratory probes, not in a
   confirmed call.
+- **Channel-partner scoping is wired but unexercised.** `proxy_accountNumber`
+  (set from `ONEBILL_PROXY_ACCOUNT`) lets one top-level login act for a dealer
+  brand such as TVC or Tech4Life. The header goes out correctly; nobody has
+  confirmed the behaviour against a real partner account. When per-user brand
+  selection is needed, add it to the login page rather than to every tool.
+- **This depends on the OneBill migration.** Per monorepo #396, the tenant
+  control this needs arrives with that migration; the stale credentials are a
+  symptom of the same thing, not a separate problem.
