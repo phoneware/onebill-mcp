@@ -1,0 +1,70 @@
+/**
+ * Shared types.
+ *
+ * A deliberate note on shapes: OneBill publishes a developer guide but no
+ * machine-readable spec, and its REST services return loosely-typed JSON that
+ * varies by tenant configuration. We therefore type the *envelope* (what we
+ * send, how we page, what an error looks like) and pass response bodies
+ * through as `unknown`/`JsonValue` rather than inventing field-level
+ * interfaces that would quietly rot. Tools shape what they need and no more.
+ */
+
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+/** Credentials and addressing for one OneBill tenant. */
+export interface OneBillConfig {
+  /** e.g. https://phoneware.mycloudbill.com */
+  host: string;
+  clientId: string;
+  clientSecret: string;
+  /** X-OB-Tenant-Identifier; defaults to clientId when unset. */
+  tenantId: string;
+}
+
+/** A user's OneBill session, obtained through the password grant. */
+export interface OneBillSession {
+  accessToken: string;
+  refreshToken?: string;
+  /** Epoch ms. Undefined when OneBill omits expires_in. */
+  expiresAt?: number;
+  username: string;
+}
+
+export interface PageOptions {
+  /** Zero-based offset. OneBill calls this startCount. */
+  offset?: number;
+  /** Page size. OneBill calls this resultCount. */
+  limit?: number;
+}
+
+export interface SubscriberSearch extends PageOptions {
+  query: string;
+  /** OneBill searchBy field, e.g. accountName, accountNumber, email. */
+  by?: string;
+  orderBy?: string;
+  ascending?: boolean;
+}
+
+/** Error thrown for any non-2xx OneBill response. */
+export class OneBillError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | undefined,
+    readonly path: string,
+    readonly body?: unknown,
+  ) {
+    super(message);
+    this.name = 'OneBillError';
+  }
+
+  /** True when the upstream rejected our token and a re-auth may help. */
+  get isAuthFailure(): boolean {
+    return this.status === 401 || this.status === 403;
+  }
+}
