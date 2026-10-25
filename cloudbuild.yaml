@@ -48,6 +48,7 @@ steps:
       - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/onebill-mcp:$COMMIT_SHA
       - --region=${_REGION}
       - --platform=managed
+      - --service-account=onebill-mcp@$PROJECT_ID.iam.gserviceaccount.com
       - --port=8080
       # Public ingress: MCP clients reach it directly. /mcp is bearer-gated by
       # the OAuth authorization server inside the app.
