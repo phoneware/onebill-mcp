@@ -75,6 +75,11 @@ export class OneBillClient {
     return this.session;
   }
 
+  /** Update the active session in place (e.g. after a forced leased refresh on 401). */
+  updateSession(session: OneBillSession): void {
+    this.session = session;
+  }
+
   private headers(extra?: Record<string, string>): Record<string, string> {
     const headers: Record<string, string> = {
       Accept: 'application/json',

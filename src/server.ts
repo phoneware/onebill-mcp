@@ -94,7 +94,8 @@ export function createServer(
           });
           const refreshed = await onUpstream401();
           if (refreshed) {
-            // Retry tool call once with refreshed session
+            // Update client session so the retry carries the new bearer token
+            client.updateSession(refreshed);
             result = await executeCall();
           } else {
             throw firstErr;

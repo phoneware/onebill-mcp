@@ -119,7 +119,7 @@ export async function createStores(env: NodeJS.ProcessEnv = process.env): Promis
       clients: new MemoryClientStore(),
       upstreamGrants: new MemoryUpstreamGrantStore<OneBillSession>(),
     };
-}
+  }
 
   const { Firestore } = await import('@google-cloud/firestore');
   const db = new Firestore({ projectId: project, ignoreUndefinedProperties: true });
