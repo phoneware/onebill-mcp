@@ -46,6 +46,9 @@ Consequences worth stating plainly:
   still apply. There is no shared service account.
 - Only the **tenant** credential (host, client id/secret, tenant identifier) is
   operator-held, in Secret Manager, injected by Cloud Run.
+- OAuth sessions are permanent: refresh tokens never expire on a calendar and
+  rotate with a 30-second concurrent retry window. The upstream OneBill session
+  is refreshed automatically per-user via leased refresh.
 
 ## Tools
 
@@ -63,43 +66,36 @@ Read tools, always available:
 | `find_user` | OneBill portal logins by username or role |
 | `call_onebill_api` | Any `/rest/` GET no named tool covers |
 
-Write tools, only when `ONEBILL_ENABLE_WRITES` is set, and annotated
-destructive so clients prompt:
+Write tools, gated behind `ONEBILL_ENABLE_WRITES=true`:
 
-| Tool | Why it is gated |
+| Tool | What it does |
 |---|---|
-| `reprint_invoice` | Can re-send the invoice email to the customer |
-| `regenerate_invoice` | Rebuilds a customer-facing document |
-| `generate_bill` | Creates a real, collectable invoice |
+| `modify_invoice` | `reprint` (same number/dates), `regenerate` (recalculate lines), `delete` |
+| `post_payment` | Post an external payment (check, wire, ACH reference) |
 
-`call_onebill_api` exists because OneBill's surface varies by tenant
-configuration and is wider than any catalog. It is GET-only and scoped to
-`/rest/`, so it can widen what an agent can *see* without widening what it can
-*do*.
-
-## Running locally
+## Development
 
 ```bash
-cp .env.example .env    # fill in the tenant credential
 npm install
-npm run dev             # stdio, single user from ONEBILL_USERNAME/PASSWORD
-npm run serve           # HTTP with the OAuth gate, http://localhost:8080
+npm run typecheck
+npm test
 ```
 
-`npm test` runs the suite; `npm run typecheck` is the gate CI enforces.
+Local stdio mode connects directly to OneBill using a single user's credentials
+from `.env`:
 
-## Response shapes
+```bash
+cp .env.example .env
+# fill in ONEBILL_USERNAME and ONEBILL_PASSWORD
+npm run dev
+```
 
-OneBill publishes a developer guide but no machine-readable spec, and its REST
-services return loosely-typed JSON that varies by tenant. This client therefore
-types the envelope, what we send, how paging maps, what an error carries, and
-passes response bodies through rather than inventing field-level interfaces that
-would quietly rot. Tools shape only what they need.
+Hosted HTTP mode starts the authorization server and `/mcp` transport on port
+8080:
 
-## Deploy
+```bash
+npm run serve
+```
 
-CI/CD only. Push to `main` triggers
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), which
-authenticates to `phoneware-edge` via Workload Identity Federation and runs
-`gcloud builds submit`. Cloud Build gates on typecheck and tests before it
+Deploys run in GitHub Actions on push to `main` via Cloud Build and Cloud Run
 builds. Never deploy from a workstation.

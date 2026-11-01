@@ -15,26 +15,38 @@
  * memory, so a Cloud Run instance switch mid-login does not strand the flow.
  */
 
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import type { OAuthServerProvider, AuthorizationParams } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type { OAuthRegisteredClientsStore } from '@modelcontextprotocol/sdk/server/auth/clients.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
-import { InvalidGrantError, InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
+import {
+  InvalidGrantError,
+  InvalidTokenError,
+} from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type {
   OAuthClientInformationFull,
   OAuthTokens,
   OAuthTokenRevocationRequest,
 } from '@modelcontextprotocol/sdk/shared/auth.js';
-import { OneBillClient } from '../onebill-client.js';
-import type { OneBillConfig } from '../types.js';
+import { OneBillClient, type OneBillClientOptions } from '../onebill-client.js';
+import type { OneBillConfig, OneBillSession } from '../types.js';
 import { OneBillError } from '../types.js';
-import type { ClientStoreLike, StoredToken, TokenStoreLike } from './stores.js';
+import type { ClientStoreLike, StoredToken } from './stores.js';
+import type { TokenLedger } from './kit/ledger.js';
+import { DEFAULT_ACCESS_TOKEN_TTL_MS } from './kit/ledger.js';
+import type { UpstreamGrantStore } from './kit/upstream-grant.js';
+import {
+  StoreUnavailableError,
+  UpstreamRevokedError,
+  UpstreamUnavailableError,
+  toTokenEndpointError,
+} from './kit/errors.js';
 import { logger } from '../utils/logger.js';
 
 const PENDING_COOKIE = 'onebill_mcp_pending';
 const CODE_TTL_SEC = 300;
-const TOKEN_TTL_SEC = 60 * 60 * 8;
+export const TOKEN_TTL_SEC = Math.floor(DEFAULT_ACCESS_TOKEN_TTL_MS / 1000); // 3600 seconds = 1 hour
 
 interface PendingAuthorization {
   clientId: string;
@@ -46,12 +58,7 @@ interface PendingAuthorization {
 }
 
 interface IssuedCode extends PendingAuthorization {
-  session: {
-    accessToken: string;
-    refreshToken?: string;
-    expiresAt?: number;
-    username: string;
-  };
+  session: OneBillSession;
 }
 
 // ---------------------------------------------------------------------------
@@ -61,9 +68,6 @@ interface IssuedCode extends PendingAuthorization {
 function signingKey(): string {
   const configured = process.env.MCP_SESSION_SECRET;
   if (configured && configured.length >= 16) return configured;
-  // An ephemeral key still works for a single instance; it just means an
-  // in-flight login breaks across a restart. Loud, because in production it
-  // means the secret was not wired up.
   logger.warn('MCP_SESSION_SECRET missing or too short; generated an ephemeral signing key');
   return randomBytes(32).toString('hex');
 }
@@ -148,7 +152,11 @@ class ClientsStore implements OAuthRegisteredClientsStore {
   constructor(private readonly store: ClientStoreLike) {}
 
   async getClient(clientId: string): Promise<OAuthClientInformationFull | undefined> {
+    try {
     return (await this.store.get(clientId)) as OAuthClientInformationFull | undefined;
+    } catch (err) {
+      throw toTokenEndpointError(err);
+    }
   }
 
   async registerClient(client: OAuthClientInformationFull): Promise<OAuthClientInformationFull> {
@@ -159,20 +167,26 @@ class ClientsStore implements OAuthRegisteredClientsStore {
 }
 
 export interface OneBillAuthProviderOptions {
-  config: OneBillConfig;
-  tokens: TokenStoreLike;
+  config: OneBillConfig & { adapter?: OneBillClientOptions['adapter'] };
+  tokens: TokenLedger<StoredToken>;
   clients: ClientStoreLike;
+  upstreamGrants?: UpstreamGrantStore<OneBillSession>;
+  now?: () => number;
 }
 
 export class OneBillAuthProvider implements OAuthServerProvider {
   private readonly _clientsStore: ClientsStore;
-  private readonly config: OneBillConfig;
-  private readonly tokens: TokenStoreLike;
+  private readonly config: OneBillConfig & { adapter?: OneBillClientOptions['adapter'] };
+  private readonly tokens: TokenLedger<StoredToken>;
+  private readonly upstreamGrants?: UpstreamGrantStore<OneBillSession>;
+  private readonly nowProvider: () => number;
 
   constructor(options: OneBillAuthProviderOptions) {
     this.config = options.config;
     this.tokens = options.tokens;
+    this.upstreamGrants = options.upstreamGrants;
     this._clientsStore = new ClientsStore(options.clients);
+    this.nowProvider = options.now ?? Date.now;
   }
 
   get clientsStore(): OAuthRegisteredClientsStore {
@@ -215,7 +229,7 @@ export class OneBillAuthProvider implements OAuthServerProvider {
       return;
     }
 
-    const client = new OneBillClient(this.config);
+    const client = new OneBillClient({ ...this.config, clock: this.nowProvider });
     try {
       const session = await client.authenticate(username, password);
       const code = sign<IssuedCode>({ ...pending, session }, CODE_TTL_SEC);
@@ -248,61 +262,285 @@ export class OneBillAuthProvider implements OAuthServerProvider {
     client: OAuthClientInformationFull,
     authorizationCode: string,
   ): Promise<OAuthTokens> {
+    try {
     const decoded = verify<IssuedCode>(authorizationCode);
     if (!decoded) throw new InvalidGrantError('Authorization code is invalid or expired');
     if (decoded.clientId !== client.client_id) {
       throw new InvalidGrantError('Authorization code was issued to a different client');
     }
-    return this.issue(client.client_id, decoded.session);
+      return await this.issue(client.client_id, decoded.session);
+    } catch (err) {
+      throw toTokenEndpointError(err);
+    }
   }
 
   async exchangeRefreshToken(client: OAuthClientInformationFull, refreshToken: string): Promise<OAuthTokens> {
-    const existing = await this.tokens.getByRefreshToken(refreshToken);
-    if (!existing || existing.clientId !== client.client_id) {
+    try {
+      const now = this.nowProvider();
+      const lookup = await this.tokens.lookupRefresh(refreshToken, client.client_id, now);
+
+      if (lookup.status === 'missing') {
       throw new InvalidGrantError('Refresh token is invalid');
     }
-    await this.tokens.delete(existing.accessToken);
-    return this.issue(client.client_id, existing.session);
+      if (lookup.status === 'replay') {
+        if (lookup.familyId) {
+          await this.tokens.revokeFamily(lookup.familyId);
+          if (this.upstreamGrants) {
+            await this.upstreamGrants.delete(lookup.familyId);
+          }
+        }
+        throw new InvalidGrantError('Refresh token was replayed');
+      }
+      if (lookup.status === 'retry') {
+        return {
+          access_token: lookup.token.accessToken,
+          token_type: 'Bearer',
+          expires_in: Math.max(0, Math.floor((lookup.token.expiresAt - now) / 1000)),
+          refresh_token: lookup.token.refreshToken,
+          scope: 'mcp:tools',
+        };
+      }
+
+      const familyId = lookup.familyId;
+      const existing = lookup.token;
+
+      // Check and refresh upstream grant if managed by upstreamGrants (C4)
+      let upstreamSession: OneBillSession | undefined = existing.session;
+      if (this.upstreamGrants && familyId) {
+        const onebillClient = new OneBillClient({
+          ...this.config,
+          adapter: this.config.adapter,
+          clock: this.nowProvider,
+        });
+        try {
+          upstreamSession = await this.upstreamGrants.ensureFresh(
+            familyId,
+            async (currentGrant: OneBillSession) => {
+              const refreshed = await onebillClient.refresh(currentGrant);
+              return {
+                grant: refreshed,
+                expiresAt: refreshed.expiresAt,
+              };
+            },
+            { now, force: true },
+          );
+        } catch (err) {
+          if (err instanceof UpstreamRevokedError) {
+            await this.tokens.revokeFamily(familyId);
+            await this.upstreamGrants.delete(familyId);
+            throw new InvalidGrantError('Upstream OneBill grant revoked');
+          }
+          throw err;
+        }
+      }
+
+      const newAccessToken = randomBytes(32).toString('base64url');
+      const newRefreshToken = randomBytes(32).toString('base64url');
+      const expiresAt = now + DEFAULT_ACCESS_TOKEN_TTL_MS;
+
+      const replacement: StoredToken = {
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken,
+        clientId: client.client_id,
+        refreshFamilyId: familyId,
+        expiresAt,
+        scopes: ['mcp:tools'],
+        session: upstreamSession,
+      };
+
+      const rotation = await this.tokens.rotate(refreshToken, replacement, client.client_id, now);
+      if (rotation.status === 'replay') {
+        await this.tokens.revokeFamily(familyId);
+        if (this.upstreamGrants) {
+          await this.upstreamGrants.delete(familyId);
+        }
+        throw new InvalidGrantError('Refresh token was replayed');
+      }
+      if (rotation.status === 'retry') {
+        return {
+          access_token: rotation.token.accessToken,
+          token_type: 'Bearer',
+          expires_in: Math.max(0, Math.floor((rotation.token.expiresAt - now) / 1000)),
+          refresh_token: rotation.token.refreshToken,
+          scope: 'mcp:tools',
+        };
+      }
+      if (rotation.status !== 'claimed') {
+        throw new InvalidGrantError('Refresh token rotation failed');
+      }
+
+      logger.info('Rotated MCP token', {
+        clientId: client.client_id,
+        username: upstreamSession?.username,
+      });
+
+      return {
+        access_token: newAccessToken,
+        token_type: 'Bearer',
+        expires_in: TOKEN_TTL_SEC,
+        refresh_token: newRefreshToken,
+        scope: 'mcp:tools',
+      };
+    } catch (err) {
+      throw toTokenEndpointError(err);
+    }
   }
 
   async verifyAccessToken(token: string): Promise<AuthInfo> {
-    const stored = await this.tokens.get(token);
+    let stored: StoredToken | undefined;
+    try {
+      stored = await this.tokens.getByAccessToken(token);
+    } catch (err) {
+      throw new StoreUnavailableError(err instanceof Error ? err.message : String(err));
+    }
+
     if (!stored) throw new InvalidTokenError('Token not recognized');
-    if (stored.expiresAt <= Date.now()) {
-      await this.tokens.delete(token);
+
+    const now = this.nowProvider();
+    if (stored.expiresAt <= now) {
+      // Per C1 & C10: Do NOT delete the token on verify!
       throw new InvalidTokenError('Token expired');
     }
+
+    const username = stored.session?.username ?? 'user';
     return {
       token,
       clientId: stored.clientId,
-      scopes: ['mcp:tools'],
+      scopes: stored.scopes ?? ['mcp:tools'],
       expiresAt: Math.floor(stored.expiresAt / 1000),
-      extra: { username: stored.session.username },
+      extra: { username },
     };
   }
 
   async revokeToken(_client: OAuthClientInformationFull, request: OAuthTokenRevocationRequest): Promise<void> {
     const token = request.token;
-    const byAccess = await this.tokens.get(token);
-    if (byAccess) {
-      await this.tokens.delete(byAccess.accessToken);
-      return;
+    await this.tokens.revokeByToken(token);
+  }
+
+  /**
+   * Return the fresh OneBill session for an active MCP bearer token.
+   * If upstream session needs refresh, performs leased refresh via upstreamGrants.
+   */
+  async sessionFor(
+    token: string,
+    options?: { forceRefresh?: boolean },
+  ): Promise<{ session: OneBillSession; familyId?: string } | undefined> {
+    const stored = await this.tokens.getByAccessToken(token);
+    if (!stored) return undefined;
+
+    const familyId = stored.refreshFamilyId;
+
+    if (!this.upstreamGrants || !familyId) {
+      if (stored.session) return { session: stored.session, familyId };
+      return undefined;
+  }
+
+    const client = new OneBillClient({
+      ...this.config,
+      adapter: this.config.adapter,
+      clock: this.nowProvider,
+    });
+
+    try {
+      const freshGrant = await this.upstreamGrants.ensureFresh(
+        familyId,
+        async (currentGrant: OneBillSession) => {
+          const refreshed = await client.refresh(currentGrant);
+          return {
+            grant: refreshed,
+            expiresAt: refreshed.expiresAt,
+          };
+        },
+        {
+          force: options?.forceRefresh ?? false,
+          now: this.nowProvider(),
+        },
+      );
+      return { session: freshGrant, familyId };
+    } catch (err) {
+      if (err instanceof UpstreamRevokedError) {
+        logger.warn('Upstream OneBill grant revoked, revoking family', { familyId, error: String(err) });
+        await this.tokens.revokeFamily(familyId);
+        await this.upstreamGrants.delete(familyId);
+        return undefined;
+      }
+      if (err instanceof UpstreamUnavailableError) {
+        throw new UpstreamUnavailableError('OneBill upstream is temporarily unavailable');
+      }
+      // If we have an existing session that might still work, fallback or rethrow
+      if (stored.session) return { session: stored.session, familyId };
+      throw err;
     }
-    const byRefresh = await this.tokens.getByRefreshToken(token);
-    if (byRefresh) await this.tokens.delete(byRefresh.accessToken);
   }
 
-  /** The OneBill session behind one of our tokens, for the MCP request path. */
-  async sessionFor(token: string): Promise<StoredToken | undefined> {
-    return this.tokens.get(token);
+  /**
+   * Handle an upstream 401 encountered during a tool call (C4).
+   * Forces one leased refresh. If that succeeds, caller can retry once.
+   * If refresh fails definitively, revokes the session family.
+   */
+  async handleUpstream401(familyId?: string): Promise<OneBillSession | undefined> {
+    if (!familyId || !this.upstreamGrants) {
+      return undefined;
+    }
+
+    const client = new OneBillClient({
+      ...this.config,
+      adapter: this.config.adapter,
+      clock: this.nowProvider,
+    });
+
+    try {
+      const freshGrant = await this.upstreamGrants.ensureFresh(
+        familyId,
+        async (currentGrant: OneBillSession) => {
+          const refreshed = await client.refresh(currentGrant);
+          return {
+            grant: refreshed,
+            expiresAt: refreshed.expiresAt,
+          };
+        },
+        {
+          force: true,
+          now: this.nowProvider(),
+        },
+      );
+      return freshGrant;
+    } catch (err) {
+      logger.warn('Upstream refresh on 401 failed, revoking family', { familyId, error: String(err) });
+      await this.tokens.revokeFamily(familyId);
+      await this.upstreamGrants.delete(familyId);
+      return undefined;
+    }
   }
 
-  private async issue(clientId: string, session: IssuedCode['session']): Promise<OAuthTokens> {
+  private async issue(clientId: string, session: OneBillSession): Promise<OAuthTokens> {
     const accessToken = randomBytes(32).toString('base64url');
     const refreshToken = randomBytes(32).toString('base64url');
-    const expiresAt = Date.now() + TOKEN_TTL_SEC * 1000;
-    await this.tokens.set({ accessToken, refreshToken, clientId, expiresAt, session });
-    logger.info('Issued MCP token', { clientId, username: session.username });
+    const now = this.nowProvider();
+    const expiresAt = now + DEFAULT_ACCESS_TOKEN_TTL_MS;
+
+    const stored: StoredToken = {
+      accessToken,
+      refreshToken,
+      clientId,
+      expiresAt,
+      scopes: ['mcp:tools'],
+      session,
+    };
+
+    const issued = await this.tokens.issue(stored);
+    const familyId = issued.refreshFamilyId;
+
+    if (this.upstreamGrants && familyId) {
+      await this.upstreamGrants.put(familyId, session, session.expiresAt);
+    }
+
+    logger.info('Issued MCP token', {
+      clientId,
+      username: session.username,
+      familyId,
+    });
+
     return {
       access_token: accessToken,
       token_type: 'Bearer',
@@ -312,14 +550,3 @@ export class OneBillAuthProvider implements OAuthServerProvider {
     };
   }
 }
-
-/** Exported for tests: PKCE S256 challenge for a verifier. */
-export function pkceChallenge(verifier: string): string {
-  return createHash('sha256').update(verifier).digest('base64url');
-}
-
-/** Exported so the HTTP layer can name the cookie consistently. */
-export const PENDING_COOKIE_NAME = PENDING_COOKIE;
-
-/** Unused today, kept for parity with the other servers' session ids. */
-export const newSessionId = (): string => randomUUID();

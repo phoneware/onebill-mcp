@@ -16,7 +16,7 @@ import {
 import type { OneBillClient } from './onebill-client.js';
 import { getToolCatalog, type ToolDefinition } from './tools/catalog.js';
 import { OneBillError } from './types.js';
-import type { JsonValue } from './types.js';
+import type { JsonValue, OneBillSession } from './types.js';
 import { logger } from './utils/logger.js';
 
 export const SERVER_NAME = 'onebill';
@@ -31,8 +31,24 @@ export const SERVER_INSTRUCTIONS = [
   'Use account_summary for "what is going on with this customer" rather than chaining calls.',
 ].join(' ');
 
+export interface CreateServerOptions {
+  env?: NodeJS.ProcessEnv;
+  onUpstream401?: () => Promise<OneBillSession | undefined>;
+}
+
+function isOptionsObject(val: unknown): val is CreateServerOptions {
+  return typeof val === 'object' && val !== null && ('env' in val || 'onUpstream401' in val);
+}
+
 /** Build a Server exposing the catalog for the given client. */
-export function createServer(client: OneBillClient, env: NodeJS.ProcessEnv = process.env): Server {
+export function createServer(
+  client: OneBillClient,
+  opts?: CreateServerOptions | NodeJS.ProcessEnv,
+): Server {
+  const options = isOptionsObject(opts) ? opts : undefined;
+  const env: NodeJS.ProcessEnv = options?.env ?? (opts && !isOptionsObject(opts) ? (opts as NodeJS.ProcessEnv) : process.env);
+  const onUpstream401 = options?.onUpstream401;
+
   const server = new Server(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
@@ -62,8 +78,33 @@ export function createServer(client: OneBillClient, env: NodeJS.ProcessEnv = pro
     }
 
     const args = (request.params.arguments ?? {}) as Record<string, JsonValue>;
+
+    const executeCall = async () => {
+      return tool.handler(client, args);
+    };
+
     try {
-      const result = await tool.handler(client, args);
+      let result: unknown;
+      try {
+        result = await executeCall();
+      } catch (firstErr) {
+        if (firstErr instanceof OneBillError && firstErr.isAuthFailure && onUpstream401) {
+          logger.info('Tool call encountered upstream 401; attempting forced leased refresh and single retry', {
+            tool: tool.name,
+          });
+          const refreshed = await onUpstream401();
+          if (refreshed) {
+            // Update client session so the retry carries the new bearer token
+            client.updateSession(refreshed);
+            result = await executeCall();
+          } else {
+            throw firstErr;
+          }
+        } else {
+          throw firstErr;
+        }
+      }
+
       return {
         content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
       };

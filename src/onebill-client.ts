@@ -42,12 +42,14 @@ export interface OneBillClientOptions extends OneBillConfig {
    * subtly wrong and the server's only complaint is "Bad Credentials".
    */
   adapter?: AxiosRequestConfig['adapter'];
+  clock?: () => number;
 }
 
 export class OneBillClient {
   private readonly http: AxiosInstance;
   private readonly config: OneBillConfig;
   private session?: OneBillSession;
+  private readonly clock: () => number;
 
   constructor(options: OneBillClientOptions) {
     this.config = {
@@ -58,6 +60,7 @@ export class OneBillClient {
       proxyAccountNumber: options.proxyAccountNumber,
     };
     this.session = options.session;
+    this.clock = options.clock ?? Date.now;
     this.http = axios.create({
       baseURL: this.config.host,
       timeout: options.timeoutMs ?? 30_000,
@@ -70,6 +73,11 @@ export class OneBillClient {
   /** The current session, if authenticated. */
   get currentSession(): OneBillSession | undefined {
     return this.session;
+  }
+
+  /** Update the active session in place (e.g. after a forced leased refresh on 401). */
+  updateSession(session: OneBillSession): void {
+    this.session = session;
   }
 
   private headers(extra?: Record<string, string>): Record<string, string> {
@@ -143,7 +151,7 @@ export class OneBillClient {
     this.session = {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
-      expiresAt: data.expires_in ? Date.now() + data.expires_in * 1000 : undefined,
+      expiresAt: data.expires_in ? this.clock() + data.expires_in * 1000 : undefined,
       username,
     };
     logger.info('OneBill authentication succeeded', {
@@ -157,7 +165,75 @@ export class OneBillClient {
   isSessionValid(skewMs = 30_000): boolean {
     if (!this.session?.accessToken) return false;
     if (!this.session.expiresAt) return true;
-    return Date.now() + skewMs < this.session.expiresAt;
+    return this.clock() + skewMs < this.session.expiresAt;
+  }
+
+  /**
+   * Refresh the per-user OneBill session.
+   *
+   * Implements packages/onebill-client/src/client.ts:342-378 semantics:
+   * 1. If no refresh token exists, throws an error.
+   * 2. Preserves existing refresh token if response omits refresh_token.
+   * 3. Sets expiresAt if expires_in is returned. If unknown, expiresAt remains undefined.
+   */
+  async refresh(currentSession?: OneBillSession): Promise<OneBillSession> {
+    const session = currentSession ?? this.session;
+    if (!session?.refreshToken) {
+      throw new OneBillError(
+        `Cannot refresh OneBill session without a refresh token for user "${session?.username ?? "unknown"}".`,
+        400,
+        "/oauth/token",
+        { error: "invalid_grant", error_description: "Missing refresh token" },
+      );
+    }
+
+    const params = new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: this.config.clientId,
+      client_secret: this.config.clientSecret,
+      refresh_token: session.refreshToken,
+    });
+
+    const response = await this.http.request({
+      method: "POST",
+      url: `/oauth/token?${params.toString()}`,
+      data: null,
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-OB-Tenant-Identifier": this.config.tenantId,
+      },
+    });
+
+    if (response.status < 200 || response.status >= 300) {
+      const body = response.data as { error?: string; error_description?: string } | undefined;
+      const detail = body?.error_description ?? body?.error ?? "unknown error";
+      throw new OneBillError(
+        `OneBill refresh failed (${detail}). Tenant "${this.config.tenantId}", user "${session.username}".`,
+        response.status,
+        "/oauth/token",
+        body,
+      );
+    }
+
+    const data = response.data as {
+      access_token: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
+
+    const newSession: OneBillSession = {
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token ?? session.refreshToken,
+      expiresAt: data.expires_in ? this.clock() + data.expires_in * 1000 : undefined,
+      username: session.username,
+    };
+
+    this.session = newSession;
+    logger.info("OneBill session refresh succeeded", {
+      username: newSession.username,
+      expiresIn: data.expires_in,
+    });
+    return newSession;
   }
 
   // -------------------------------------------------------------------------

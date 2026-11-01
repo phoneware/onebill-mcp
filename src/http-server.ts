@@ -12,7 +12,8 @@ import express, { type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
-import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
+import { requireBearer } from './auth/kit/bearer.js';
+import { adoptClientMiddleware } from './auth/kit/adopt-client.js';
 import { OneBillClient } from './onebill-client.js';
 import { createServer, SERVER_NAME, SERVER_VERSION } from './server.js';
 import { OneBillAuthProvider } from './auth/onebill-auth-provider.js';
@@ -20,14 +21,16 @@ import { createStores } from './auth/stores.js';
 import { readBaseUrl, readTenantConfig } from './config.js';
 import { writesEnabled } from './tools/catalog.js';
 import { logger } from './utils/logger.js';
+import { UpstreamUnavailableError } from './auth/kit/errors.js';
+import type { OneBillSession } from './types.js';
 
 export async function createApp(env: NodeJS.ProcessEnv = process.env) {
   const config = readTenantConfig(env);
   const baseUrl = readBaseUrl(env);
   const mcpUrl = new URL('/mcp', baseUrl);
 
-  const { tokens, clients } = await createStores(env);
-  const authProvider = new OneBillAuthProvider({ config, tokens, clients });
+  const { tokens, clients, upstreamGrants } = await createStores(env);
+  const authProvider = new OneBillAuthProvider({ config, tokens, clients, upstreamGrants });
 
   const app = express();
   app.set('trust proxy', true);
@@ -44,6 +47,15 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
       writes: writesEnabled(env),
     });
   });
+
+  // Client adoption middleware on /authorize
+  app.get(
+    '/authorize',
+    adoptClientMiddleware({
+      clientsStore: authProvider.clientsStore,
+      serverName: 'OneBill MCP',
+    }),
+  );
 
   // Discovery, /authorize, /token, /register, /revoke.
   app.use(
@@ -74,21 +86,41 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
     await authProvider.handleLogin(req, res, username, password);
   });
 
-  const bearerAuth = requireBearerAuth({
+  const bearerAuth = requireBearer({
     verifier: authProvider,
     resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl),
   });
 
   app.post('/mcp', bearerAuth, async (req: Request, res: Response) => {
     const token = (req as Request & { auth?: { token: string } }).auth?.token;
-    const stored = token ? await authProvider.sessionFor(token) : undefined;
-    if (!stored) {
+    let sessionInfo: { session: OneBillSession; familyId?: string } | undefined;
+    try {
+      sessionInfo = token ? await authProvider.sessionFor(token) : undefined;
+    } catch (err: unknown) {
+      const isUnavailable =
+        err instanceof UpstreamUnavailableError ||
+        (err !== null && typeof err === 'object' && 'errorCode' in err && (err as { errorCode: unknown }).errorCode === 'temporarily_unavailable');
+      if (isUnavailable) {
+        res.setHeader('Retry-After', '5');
+        res.status(503).json({ error: 'temporarily_unavailable' });
+        return;
+      }
+      throw err;
+    }
+
+    if (!sessionInfo?.session) {
       res.status(401).json({ error: 'invalid_token' });
       return;
     }
 
-    const client = new OneBillClient({ ...config, session: stored.session });
-    const server = createServer(client, env);
+    const client = new OneBillClient({ ...config, session: sessionInfo.session });
+    const server = createServer(client, {
+      env,
+      onUpstream401: async () => {
+        const refreshed = await authProvider.handleUpstream401(sessionInfo.familyId);
+        return refreshed;
+      },
+    });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
 
     res.on('close', () => {

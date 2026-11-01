@@ -1,34 +1,36 @@
 /**
- * Token and client persistence.
+ * Token, client, and upstream grant persistence.
  *
- * Cloud Run restarts, redeploys, and scales sideways. If issued tokens lived
- * only in memory, every release would log every connected client out, and a
- * mid-flow instance switch would break the OAuth handshake. Firestore is the
- * default in the hosted deployment; the in-memory store exists for tests and
- * local runs.
+ * Cloud Run restarts, redeploys, and scales sideways. Tokens live in Firestore
+ * with family-tracked permanent refresh tokens, a 30-second concurrent retry window,
+ * and upstream per-user session grants in {base}_upstream.
  */
 
 import type { OneBillSession } from '../types.js';
 import { logger } from '../utils/logger.js';
+import type { BaseStoredToken, TokenLedger } from './kit/ledger.js';
+import { MemoryTokenLedger } from './kit/ledger.js';
+import { FirestoreTokenLedger } from './kit/firestore-ledger.js';
+import type { UpstreamGrantStore } from './kit/upstream-grant.js';
+import { MemoryUpstreamGrantStore, FirestoreUpstreamGrantStore } from './kit/upstream-grant.js';
+import { StoreUnavailableError } from './kit/errors.js';
+import { stripUndefined } from './kit/strip-undefined.js';
 
 /** One issued MCP token and the OneBill session it fronts. */
-export interface StoredToken {
+export interface StoredToken extends BaseStoredToken {
   /** Token we issued to the MCP client. */
   accessToken: string;
   refreshToken: string;
   clientId: string;
   /** Epoch ms our token expires. */
   expiresAt: number;
-  /** The upstream OneBill session this token speaks for. */
-  session: OneBillSession;
+  /** Optional refresh family identifier. */
+  refreshFamilyId?: string;
+  /** The upstream OneBill session this token speaks for (in-memory or legacy). */
+  session?: OneBillSession;
 }
 
-export interface TokenStoreLike {
-  get(accessToken: string): Promise<StoredToken | undefined>;
-  getByRefreshToken(refreshToken: string): Promise<StoredToken | undefined>;
-  set(token: StoredToken): Promise<void>;
-  delete(accessToken: string): Promise<void>;
-}
+export type TokenStoreLike = TokenLedger<StoredToken>;
 
 export interface RegisteredClient {
   client_id: string;
@@ -46,31 +48,6 @@ export interface ClientStoreLike {
 // In-memory
 // ---------------------------------------------------------------------------
 
-export class MemoryTokenStore implements TokenStoreLike {
-  private byAccess = new Map<string, StoredToken>();
-  private byRefresh = new Map<string, StoredToken>();
-
-  async get(accessToken: string): Promise<StoredToken | undefined> {
-    return this.byAccess.get(accessToken);
-  }
-  async getByRefreshToken(refreshToken: string): Promise<StoredToken | undefined> {
-    return this.byRefresh.get(refreshToken);
-  }
-  async set(token: StoredToken): Promise<void> {
-    this.byAccess.set(token.accessToken, token);
-    this.byRefresh.set(token.refreshToken, token);
-  }
-  async delete(accessToken: string): Promise<void> {
-    const existing = this.byAccess.get(accessToken);
-    if (!existing) return;
-    this.byAccess.delete(existing.accessToken);
-    this.byRefresh.delete(existing.refreshToken);
-  }
-  get size(): number {
-    return this.byAccess.size;
-  }
-}
-
 export class MemoryClientStore implements ClientStoreLike {
   private clients = new Map<string, RegisteredClient>();
   async get(clientId: string): Promise<RegisteredClient | undefined> {
@@ -82,7 +59,7 @@ export class MemoryClientStore implements ClientStoreLike {
 }
 
 // ---------------------------------------------------------------------------
-// Firestore
+// Firestore Client Store (with stripUndefined fix & typed error mapping)
 // ---------------------------------------------------------------------------
 
 interface FirestoreLike {
@@ -98,35 +75,6 @@ interface FirestoreLike {
   };
 }
 
-export class FirestoreTokenStore implements TokenStoreLike {
-  constructor(
-    private readonly db: FirestoreLike,
-    private readonly collectionName = 'onebill_mcp_tokens',
-  ) {}
-
-  async get(accessToken: string): Promise<StoredToken | undefined> {
-    const snap = await this.db.collection(this.collectionName).doc(accessToken).get();
-    return snap.exists ? (snap.data() as StoredToken) : undefined;
-  }
-
-  async getByRefreshToken(refreshToken: string): Promise<StoredToken | undefined> {
-    const result = await this.db
-      .collection(this.collectionName)
-      .where('refreshToken', '==', refreshToken)
-      .limit(1)
-      .get();
-    return result.empty ? undefined : (result.docs[0].data() as StoredToken);
-  }
-
-  async set(token: StoredToken): Promise<void> {
-    await this.db.collection(this.collectionName).doc(token.accessToken).set(token);
-  }
-
-  async delete(accessToken: string): Promise<void> {
-    await this.db.collection(this.collectionName).doc(accessToken).delete();
-  }
-}
-
 export class FirestoreClientStore implements ClientStoreLike {
   constructor(
     private readonly db: FirestoreLike,
@@ -134,32 +82,86 @@ export class FirestoreClientStore implements ClientStoreLike {
   ) {}
 
   async get(clientId: string): Promise<RegisteredClient | undefined> {
+    try {
     const snap = await this.db.collection(this.collectionName).doc(clientId).get();
     return snap.exists ? (snap.data() as RegisteredClient) : undefined;
+    } catch (err) {
+      throw new StoreUnavailableError(err instanceof Error ? err.message : String(err));
+    }
   }
 
   async set(client: RegisteredClient): Promise<void> {
-    await this.db.collection(this.collectionName).doc(client.client_id).set(client);
+    try {
+      const clean = stripUndefined(client as Record<string, unknown>);
+      await this.db.collection(this.collectionName).doc(client.client_id).set(clean);
+    } catch (err) {
+      throw new StoreUnavailableError(err instanceof Error ? err.message : String(err));
+    }
   }
 }
 
-/**
- * Firestore when a project is configured, memory otherwise.
- *
- * Falling back rather than failing keeps `npm run serve` usable on a laptop
- * with no GCP credentials; the log line is the tell that tokens are ephemeral.
- */
-export async function createStores(env: NodeJS.ProcessEnv = process.env): Promise<{
-  tokens: TokenStoreLike;
+// ---------------------------------------------------------------------------
+// Store Factory
+// ---------------------------------------------------------------------------
+
+export interface Stores {
+  tokens: TokenLedger<StoredToken>;
   clients: ClientStoreLike;
-}> {
+  upstreamGrants: UpstreamGrantStore<OneBillSession>;
+}
+
+export async function createStores(env: NodeJS.ProcessEnv = process.env): Promise<Stores> {
   const project = env.GOOGLE_CLOUD_PROJECT ?? env.FIRESTORE_PROJECT_ID;
   if (!project) {
     logger.warn('No GOOGLE_CLOUD_PROJECT set; using in-memory token store (tokens die with this process)');
-    return { tokens: new MemoryTokenStore(), clients: new MemoryClientStore() };
+    return {
+      tokens: new MemoryTokenLedger<StoredToken>(),
+      clients: new MemoryClientStore(),
+      upstreamGrants: new MemoryUpstreamGrantStore<OneBillSession>(),
+    };
   }
+
   const { Firestore } = await import('@google-cloud/firestore');
-  const db = new Firestore({ projectId: project }) as unknown as FirestoreLike;
+  const db = new Firestore({ projectId: project, ignoreUndefinedProperties: true });
   logger.info('Using Firestore token store', { project });
-  return { tokens: new FirestoreTokenStore(db), clients: new FirestoreClientStore(db) };
+
+  const collectionName = 'onebill_mcp_tokens';
+  const upstreamCollectionName = `${collectionName}_upstream`;
+
+  const tokens = new FirestoreTokenLedger<StoredToken>({
+    db,
+    collection: collectionName,
+    legacy: {
+      embeddedRefreshQuery: true,
+      toToken: (raw) => {
+        const session = raw.session as OneBillSession | undefined;
+        return {
+          accessToken: String(raw.accessToken ?? ''),
+          refreshToken: String(raw.refreshToken ?? ''),
+          clientId: String(raw.clientId ?? ''),
+          expiresAt: Number(raw.expiresAt ?? 0),
+          refreshFamilyId: raw.refreshFamilyId ? String(raw.refreshFamilyId) : undefined,
+          session,
+        };
+      },
+      toUpstream: (raw) => {
+        const session = raw.session as OneBillSession | undefined;
+        if (!session) return undefined;
+        return {
+          grant: session,
+          expiresAt: session.expiresAt,
+          updatedAt: Date.now(),
+        };
+      },
+      upstreamCollection: upstreamCollectionName,
+    },
+  });
+
+  const clients = new FirestoreClientStore(db as unknown as FirestoreLike);
+  const upstreamGrants = new FirestoreUpstreamGrantStore<OneBillSession>({
+    db,
+    collection: upstreamCollectionName,
+  });
+
+  return { tokens, clients, upstreamGrants };
 }
