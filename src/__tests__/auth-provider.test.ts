@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OneBillAuthProvider, sign, verify } from '../auth/onebill-auth-provider.js';
+import { MemoryClientStore } from '../auth/stores.js';
+import { MemoryTokenLedger } from '../auth/kit/ledger.js';
+import type { StoredToken } from '../auth/stores.js';
 
 process.env.MCP_SESSION_SECRET = 'test-secret-at-least-16-chars';
-
-const { OneBillAuthProvider, sign, verify } = await import('../auth/onebill-auth-provider.js');
-const { MemoryClientStore, MemoryTokenStore } = await import('../auth/stores.js');
 
 const CONFIG = {
   host: 'https://phoneware.mycloudbill.com',
@@ -15,7 +16,7 @@ const CONFIG = {
 const CLIENT = { client_id: 'mcp-client', redirect_uris: ['https://claude.ai/callback'] } as never;
 
 function provider() {
-  const tokens = new MemoryTokenStore();
+  const tokens = new MemoryTokenLedger<StoredToken>();
   const clients = new MemoryClientStore();
   return { provider: new OneBillAuthProvider({ config: CONFIG, tokens, clients }), tokens };
 }
@@ -54,9 +55,9 @@ describe('authorization code exchange', () => {
 
     expect(issued.token_type).toBe('Bearer');
     expect(issued.refresh_token).toBeTruthy();
-    const stored = await tokens.get(issued.access_token);
-    expect(stored?.session.accessToken).toBe('ob-token');
-    expect(stored?.session.username).toBe('csr.user');
+    const stored = await tokens.getByAccessToken(issued.access_token);
+    expect(stored?.session?.accessToken).toBe('ob-token');
+    expect(stored?.session?.username).toBe('csr.user');
   });
 
   it('refuses a code minted for a different client', async () => {
@@ -96,9 +97,9 @@ describe('token verification', () => {
     await expect(p.verifyAccessToken('nope')).rejects.toThrow(/not recognized/);
   });
 
-  it('rejects and clears an expired token', async () => {
+  it('rejects an expired token without deleting it', async () => {
     const { provider: p, tokens } = provider();
-    await tokens.set({
+    await tokens.issue({
       accessToken: 'stale',
       refreshToken: 'stale-r',
       clientId: 'mcp-client',
@@ -106,7 +107,7 @@ describe('token verification', () => {
       session,
     });
     await expect(p.verifyAccessToken('stale')).rejects.toThrow(/expired/);
-    expect(await tokens.get('stale')).toBeUndefined();
+    expect(await tokens.getByAccessToken('stale')).toBeTruthy();
   });
 });
 
@@ -121,8 +122,8 @@ describe('refresh and revoke', () => {
     const second = await p.exchangeRefreshToken(CLIENT, first.refresh_token!);
 
     expect(second.access_token).not.toBe(first.access_token);
-    expect(await tokens.get(first.access_token)).toBeUndefined();
-    expect((await tokens.get(second.access_token))?.session.accessToken).toBe('ob-token');
+    expect(await tokens.getByAccessToken(first.access_token)).toBeUndefined();
+    expect((await tokens.getByAccessToken(second.access_token))?.session?.accessToken).toBe('ob-token');
   });
 
   it('refuses a refresh token belonging to another client', async () => {
@@ -139,7 +140,7 @@ describe('refresh and revoke', () => {
     const issued = await p.exchangeAuthorizationCode(CLIENT, code);
 
     await p.revokeToken(CLIENT, { token: issued.refresh_token! } as never);
-    expect(await tokens.get(issued.access_token)).toBeUndefined();
+    expect(await tokens.getByAccessToken(issued.access_token)).toBeUndefined();
   });
 });
 

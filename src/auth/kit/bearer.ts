@@ -1,24 +1,29 @@
-// Copied from @phoneware/mcp-oauth-kit 1.0.0 (phoneware/monorepo packages/mcp-oauth-kit/src/bearer.ts at 9e30af81cc69ed73bfc02cbd7ec1a85d05bcc701). Edit the canonical file, then re-copy.
+// Copied from @phoneware/mcp-oauth-kit 1.0.0 (phoneware/monorepo packages/mcp-oauth-kit/src/bearer.ts at f84b104dc843f49fcc59def40ef082cd559c5716). Edit the canonical file, then re-copy.
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import {
  InsufficientScopeError,
  InvalidTokenError,
 } from '@modelcontextprotocol/sdk/server/auth/errors.js';
+import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import { kitCodeOf } from './errors.js';
 
 export interface TokenVerifier {
- verifyAccessToken(token: string): Promise<{
-  token: string;
-  clientId: string;
-  scopes: string[];
-  expiresAt?: number;
-  [key: string]: unknown;
- }>;
+  verifyAccessToken(token: string): Promise<
+    | AuthInfo
+    | {
+        token: string;
+        clientId: string;
+        scopes: string[];
+        expiresAt?: number;
+        resource?: URL;
+        extra?: Record<string, unknown>;
+      }
+  >;
 }
 
 export interface RequireBearerOptions {
  verifier: TokenVerifier;
- resourceMetadataUrl?: string;
+ resourceMetadataUrl?: string | URL;
  requiredScopes?: string[];
  now?: () => number;
 }
@@ -48,7 +53,7 @@ export function requireBearer(opts: RequireBearerOptions): RequestHandler {
     header += `, scope="${extra.scope}"`;
    }
    if (opts.resourceMetadataUrl) {
-    header += `, resource_metadata="${opts.resourceMetadataUrl}"`;
+    header += `, resource_metadata="${String(opts.resourceMetadataUrl)}"`;
    }
    return header;
   };

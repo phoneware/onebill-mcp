@@ -13,8 +13,9 @@ Cloud Run in `phoneware-edge`, `us-central1`, behind an OAuth 2.1 gate.
 - The **user** credential is typed into the login page this server renders,
   exchanged immediately for a OneBill bearer, and discarded. It is never
   stored, logged, or passed to the model.
-- Issued tokens live in Firestore, so a redeploy or a scale event does not log
-  everyone out.
+- Issued tokens and upstream grants live in Firestore with permanent refresh
+  tokens, family tracking, and a 30-second concurrent retry window, so a redeploy
+  or a scale event does not log anyone out.
 - `MCP_SESSION_SECRET` signs pending-authorization cookies and authorization
   codes. Without it the server generates an ephemeral key and says so loudly:
   logins then break across instances, which is the symptom to look for if the
@@ -36,48 +37,38 @@ Cloud Run in `phoneware-edge`, `us-central1`, behind an OAuth 2.1 gate.
    printf %s "<client-id>"     | gcloud secrets create onebill-client-id     --data-file=- --project=phoneware-edge
    printf %s "<client-secret>" | gcloud secrets create onebill-client-secret --data-file=- --project=phoneware-edge
 
-   # HMAC signing key for OAuth codes and cookies
-   openssl rand -hex 32 | tr -d '\n' | gcloud secrets create onebill-session-secret --data-file=- --project=phoneware-edge
+   # 32+ random hex characters for signing cookies and auth codes
+   openssl rand -hex 32        | gcloud secrets create onebill-mcp-session-secret --data-file=- --project=phoneware-edge
    ```
 
-4. **IAM** for the Cloud Run runtime service account:
-   `roles/secretmanager.secretAccessor` on those three secrets, and
-   `roles/datastore.user` for the Firestore token store.
+4. **Service account** `onebill-mcp@phoneware-edge.iam.gserviceaccount.com` has:
+   - `roles/datastore.user` (Firestore tokens, clients, and upstream grants)
+   - `roles/secretmanager.secretAccessor` on the three secrets above
 
-5. **DNS.** `mcp.onebill.phoneware.cloud` CNAME to `ghs.googlehosted.com`, in
-   `phoneware/monorepo` at `infra/terraform/godaddy.tf` beside the other `mcp.*`
-   records, plus the Cloud Run domain mapping.
+5. **Cloud Run service** `onebill-mcp` in `us-central1`:
+   - Memory: 512MiB, CPU: 1
+   - Min instances: 0, Max instances: 3
+   - Port: 8080
+   - Ingress: all (public)
+   - Service account: `onebill-mcp@phoneware-edge.iam.gserviceaccount.com`
+   - Env vars:
+     - `ONEBILL_HOST`: `https://phoneware.mycloudbill.com`
+     - `ONEBILL_TENANT_ID`: `phoneware`
+     - `ONEBILL_BASE_URL`: `https://mcp.onebill.phoneware.cloud`
+     - `ONEBILL_ENABLE_WRITES`: `false` (until write tools are audited)
+   - Secrets:
+     - `ONEBILL_CLIENT_ID`: `onebill-client-id:latest`
+     - `ONEBILL_CLIENT_SECRET`: `onebill-client-secret:latest`
+     - `MCP_SESSION_SECRET`: `onebill-mcp-session-secret:latest`
 
-## Deploying
+6. **Custom domain**: `mcp.onebill.phoneware.cloud` maps to the Cloud Run
+   service, with a Cloud DNS CNAME pointing to `ghs.googlehosted.com.`.
 
-Push to `main`. `.github/workflows/deploy.yml` authenticates via WIF and runs
-`gcloud builds submit --config=cloudbuild.yaml`. Cloud Build runs `npm ci`,
-`npm run typecheck`, and `npm test` before building the image, so a red suite
-never reaches Cloud Run.
+## Continuous deployment
 
-## Verifying
+GitHub Actions runs on every push to `main`:
+1. Cloud Build builds the container image and pushes it to Artifact Registry.
+2. `gcloud run services update` deploys the new image revision.
 
-```bash
-# Unauthenticated: expect 401 with a WWW-Authenticate pointing at the metadata
-curl -s -i -X POST https://mcp.onebill.phoneware.cloud/mcp \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -5
-
-# Discovery documents resolve
-curl -s https://mcp.onebill.phoneware.cloud/.well-known/oauth-authorization-server | jq
-curl -s https://mcp.onebill.phoneware.cloud/.well-known/oauth-protected-resource | jq
-
-# Health, which also reports whether writes are exposed
-curl -s https://mcp.onebill.phoneware.cloud/health | jq
-```
-
-Then connect a client, sign in as a real OneBill user, and call
-`find_subscriber` with a known company name.
-
-## Turning on writes
-
-`ONEBILL_ENABLE_WRITES=false` in `cloudbuild.yaml` is deliberate. Flipping it
-exposes `reprint_invoice`, `regenerate_invoice`, and `generate_bill`, which
-respectively can email a customer, replace a customer-facing document, and
-create a real collectable invoice. That is a business decision, not a
-configuration tweak: change it in `cloudbuild.yaml` in a PR that says who asked.
+Rollback: deploy the previous image digest from Artifact Registry, or revert the
+commit on `main`.
