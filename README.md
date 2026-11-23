@@ -46,9 +46,10 @@ Consequences worth stating plainly:
   still apply. There is no shared service account.
 - Only the **tenant** credential (host, client id/secret, tenant identifier) is
   operator-held, in Secret Manager, injected by Cloud Run.
-- OAuth sessions are permanent: refresh tokens never expire on a calendar and
-  rotate with a 30-second concurrent retry window. The upstream OneBill session
-  is refreshed automatically per-user via leased refresh.
+- OAuth sessions last as long as they are used. Each refresh rotates the refresh
+  token, which expires after 90 days without use, and a 30-second concurrent retry
+  window absorbs a client's retry. Authorization codes are single-use. The upstream
+  OneBill session is refreshed automatically per-user via leased refresh.
 
 ## Tools
 
@@ -91,7 +92,8 @@ npm run dev
 ```
 
 Hosted HTTP mode starts the authorization server and `/mcp` transport on port
-8080:
+8080. It needs the tenant variables and `MCP_SESSION_SECRET` (at least 32 bytes) in
+the environment, and it refuses to start without them:
 
 ```bash
 npm run serve

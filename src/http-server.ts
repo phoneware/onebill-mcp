@@ -18,7 +18,7 @@ import { OneBillClient } from './onebill-client.js';
 import { createServer, SERVER_NAME, SERVER_VERSION } from './server.js';
 import { OneBillAuthProvider } from './auth/onebill-auth-provider.js';
 import { createStores } from './auth/stores.js';
-import { readBaseUrl, readTenantConfig } from './config.js';
+import { readBaseUrl, readRefreshIdleTtlMs, readSessionSecret, readTenantConfig } from './config.js';
 import { writesEnabled } from './tools/catalog.js';
 import { logger } from './utils/logger.js';
 import { UpstreamUnavailableError } from './auth/kit/errors.js';
@@ -28,9 +28,20 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
   const config = readTenantConfig(env);
   const baseUrl = readBaseUrl(env);
   const mcpUrl = new URL('/mcp', baseUrl);
+  // Validated before any store is opened: there is no ephemeral sealing key and no default lifetime.
+  const sessionSecret = readSessionSecret(env);
+  const refreshIdleTtlMs = readRefreshIdleTtlMs(env);
 
-  const { tokens, clients, upstreamGrants } = await createStores(env);
-  const authProvider = new OneBillAuthProvider({ config, tokens, clients, upstreamGrants });
+  const { tokens, clients, upstreamGrants, codes } = await createStores(env);
+  const authProvider = new OneBillAuthProvider({
+    config,
+    tokens,
+    clients,
+    codes,
+    upstreamGrants,
+    sessionSecret,
+    refreshIdleTtlMs,
+  });
 
   const app = express();
   app.set('trust proxy', true);
@@ -86,9 +97,10 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
     await authProvider.handleLogin(req, res, username, password);
   });
 
+  const resourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(mcpUrl);
   const bearerAuth = requireBearer({
     verifier: authProvider,
-    resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl),
+    resourceMetadataUrl,
   });
 
   app.post('/mcp', bearerAuth, async (req: Request, res: Response) => {
@@ -109,6 +121,11 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
     }
 
     if (!sessionInfo?.session) {
+      // OneBill no longer accepts the session: the client must refresh or sign in again (RFC 6750).
+      res.set(
+        'WWW-Authenticate',
+        `Bearer error="invalid_token", error_description="Session is no longer valid", resource_metadata="${resourceMetadataUrl}"`,
+      );
       res.status(401).json({ error: 'invalid_token' });
       return;
     }
