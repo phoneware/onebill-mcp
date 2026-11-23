@@ -142,6 +142,11 @@ export class OneBillClient {
       );
     }
 
+    if (typeof response.data?.access_token !== 'string') {
+      // Same rule as refresh: a 2xx answer without a bearer is a failure, never a session.
+      throw new OneBillError('OneBill authentication returned no access token', 502, '/oauth/token', response.data);
+    }
+
     const data = response.data as {
       access_token: string;
       refresh_token?: string;
@@ -213,6 +218,12 @@ export class OneBillClient {
         "/oauth/token",
         body,
       );
+    }
+
+    if (typeof response.data?.access_token !== 'string') {
+      // A 2xx answer without a bearer is a failure, never a session. Keeping the body lets a refusal
+      // carried in a 200 classify as one. 502 keeps a bodiless answer transient.
+      throw new OneBillError('OneBill refresh returned no access token', 502, '/oauth/token', response.data);
     }
 
     const data = response.data as {

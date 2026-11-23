@@ -4,29 +4,38 @@ import { runPermanenceContract } from '../../test-support/permanence-contract.js
 import { FakeFirestore } from '../../test-support/fake-firestore.js';
 import express, { type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { AxiosRequestConfig } from 'axios';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { requireBearer } from '../auth/kit/bearer.js';
 import { adoptClientMiddleware } from '../auth/kit/adopt-client.js';
 import { createServer } from '../server.js';
-import { OneBillAuthProvider, sign, TOKEN_TTL_SEC } from '../auth/onebill-auth-provider.js';
+import { OneBillAuthProvider, TOKEN_TTL_SEC } from '../auth/onebill-auth-provider.js';
+import { SealedCode, SEALED_PURPOSES } from '../auth/sealed-code.js';
 import type { TokenLedger } from '../auth/kit/ledger.js';
 import { MemoryTokenLedger } from '../auth/kit/ledger.js';
 import { FirestoreTokenLedger } from '../auth/kit/firestore-ledger.js';
-import { MemoryClientStore, FirestoreClientStore, type StoredToken, type ClientStoreLike } from '../auth/stores.js';
+import {
+  MemoryClientStore,
+  FirestoreClientStore,
+  MemoryCodeStore,
+  FirestoreCodeStore,
+  type StoredToken,
+  type ClientStoreLike,
+  type CodeStoreLike,
+} from '../auth/stores.js';
 import type { UpstreamGrantStore } from '../auth/kit/upstream-grant.js';
 import { MemoryUpstreamGrantStore, FirestoreUpstreamGrantStore } from '../auth/kit/upstream-grant.js';
 import { OneBillClient } from '../onebill-client.js';
 import type { OneBillSession } from '../types.js';
 import type { AddressInfo } from 'node:net';
-
-process.env.MCP_SESSION_SECRET = 'test-secret-at-least-16-chars';
+import { TEST_SESSION_SECRET } from './helpers/oauth-flow.js';
 
 interface HarnessBacking {
   tokens: TokenLedger<StoredToken>;
   clients: ClientStoreLike;
+  codes: CodeStoreLike;
   upstreamGrants: UpstreamGrantStore<OneBillSession>;
   fakeDb?: FakeFirestore;
   setStoreOutage?: (active: boolean) => void;
@@ -123,6 +132,7 @@ function createHarness(type: 'memory' | 'firestore'): PermanenceHarness<HarnessB
         return {
           tokens: tokensProxy,
           clients: new MemoryClientStore(),
+          codes: new MemoryCodeStore(),
           upstreamGrants: new MemoryUpstreamGrantStore<OneBillSession>({ now: () => virtualNow }),
           setStoreOutage: (active) => {
             storeOutageActive = active;
@@ -137,6 +147,7 @@ function createHarness(type: 'memory' | 'firestore'): PermanenceHarness<HarnessB
         now: () => virtualNow,
       });
       const clients = new FirestoreClientStore(fakeDb as never);
+      const codes = new FirestoreCodeStore(fakeDb as never);
       const upstreamGrants = new FirestoreUpstreamGrantStore<OneBillSession>({
         db: fakeDb as never,
         collection: 'onebill_mcp_tokens_upstream',
@@ -146,6 +157,7 @@ function createHarness(type: 'memory' | 'firestore'): PermanenceHarness<HarnessB
       return {
         tokens,
         clients,
+        codes,
         upstreamGrants,
         fakeDb,
         setStoreOutage: (active) => {
@@ -166,7 +178,9 @@ function createHarness(type: 'memory' | 'firestore'): PermanenceHarness<HarnessB
         } as never,
         tokens: backing.tokens,
         clients: backing.clients,
+        codes: backing.codes,
         upstreamGrants: backing.upstreamGrants,
+        sessionSecret: TEST_SESSION_SECRET,
         now: () => virtualNow,
       });
 
@@ -259,21 +273,22 @@ function createHarness(type: 'memory' | 'firestore'): PermanenceHarness<HarnessB
       const regData = (await regRes.json()) as { client_id: string };
       const clientId = regData.client_id;
 
-      // When signing in at step k, activeRefreshG is refreshed immediately, so set expiresAt to expire soon
-      const code = sign(
-        {
-          clientId,
-          codeChallenge,
-          redirectUri,
-          session: {
-            accessToken: 'ob-access-token',
-            refreshToken: 'ob-refresh-token',
-            expiresAt: virtualNow + 60 * 1000,
-            username: opts?.email ?? 'csr.user',
-          },
+      // The authorization code is sealed exactly as the provider seals it. Its expiry follows
+      // the virtual clock, so a sign-in late in the scenario is not already expired.
+      const sealer = new SealedCode(TEST_SESSION_SECRET, () => virtualNow);
+      const code = sealer.seal(SEALED_PURPOSES.authorizationCode, {
+        jti: randomUUID(),
+        clientId,
+        codeChallenge,
+        redirectUri,
+        session: {
+          accessToken: 'ob-access-token',
+          refreshToken: 'ob-refresh-token',
+          expiresAt: virtualNow + 60 * 1000,
+          username: opts?.email ?? 'csr.user',
         },
-        300,
-      );
+        expiresAt: virtualNow + 300 * 1000,
+      });
 
       const params = new URLSearchParams({
         grant_type: 'authorization_code',
