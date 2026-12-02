@@ -324,18 +324,22 @@ export class OneBillClient {
     return this.request('GET', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}`);
   }
 
-  /** Search subscribers. `by` selects the OneBill field to match against. */
+  /**
+   * Search subscribers. `by` selects the OneBill field to match against. On the current OneBill
+   * host `companyName` matches a partial, case-insensitive name and `accountNumber` matches
+   * exactly, while `accountName` matches nothing. A `fieldType` parameter makes the endpoint
+   * answer 404, so it is not sent.
+   */
   searchSubscribers(search: SubscriberSearch): Promise<JsonValue> {
     return this.request('GET', '/rest/SubscriberService/v1/subscribers', {
       query: {
         searchString: search.query,
-        searchBy: search.by ?? 'accountName',
+        searchBy: search.by ?? 'companyName',
         orderBy: search.orderBy ?? 'accountName',
         ascending: search.ascending !== false,
         countRequired: true,
         startCount: search.offset ?? 0,
         resultCount: search.limit ?? 10,
-        fieldType: 'string',
       },
     });
   }

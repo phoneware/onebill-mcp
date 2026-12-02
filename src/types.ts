@@ -52,7 +52,7 @@ export interface PageOptions {
 
 export interface SubscriberSearch extends PageOptions {
   query: string;
-  /** OneBill searchBy field, e.g. accountName, accountNumber, email. */
+  /** OneBill searchBy field: companyName (default) or accountNumber. */
   by?: string;
   orderBy?: string;
   ascending?: boolean;

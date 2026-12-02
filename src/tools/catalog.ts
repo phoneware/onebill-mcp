@@ -61,13 +61,13 @@ const READ_TOOLS: ToolDefinition[] = [
     name: 'find_subscriber',
     title: 'Find a billing account',
     description:
-      'Search OneBill billing accounts (subscribers) by name, account number, email, or any other indexed field. ' +
+      'Search OneBill billing accounts (subscribers) by company name (partial, any case) or account number. ' +
       'Start here when you have a company name and need the account number that every other tool takes.',
     inputSchema: {
       type: 'object',
       properties: {
-        query: str('What to search for, e.g. a company name or an email address'),
-        by: str('Field to search: accountName (default), accountNumber, email, phone'),
+        query: str('What to search for, e.g. part of a company name or an account number'),
+        by: str('Field to search: companyName (default, partial match), accountNumber (exact)'),
         limit: int('Max results, default 10', 10),
         offset: int('Zero-based offset for paging, default 0', 0),
       },
