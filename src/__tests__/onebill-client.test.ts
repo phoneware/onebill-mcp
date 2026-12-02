@@ -155,7 +155,7 @@ describe('authenticated requests', () => {
     expect(url.searchParams.get('resultCount')).toBe('5');
   });
 
-  it('defaults subscriber search to accountName and asks for a count', async () => {
+  it('defaults subscriber search to companyName, asks for a count, and sends no fieldType', async () => {
     const { adapter, seen } = stub(200, {});
     const client = new OneBillClient({ ...CONFIG, adapter });
 
@@ -163,9 +163,11 @@ describe('authenticated requests', () => {
 
     const url = new URL(seen[0].url!);
     expect(url.searchParams.get('searchString')).toBe('Acme');
-    expect(url.searchParams.get('searchBy')).toBe('accountName');
+    expect(url.searchParams.get('searchBy')).toBe('companyName');
     expect(url.searchParams.get('countRequired')).toBe('true');
     expect(url.searchParams.get('resultCount')).toBe('10');
+    // OneBill answers 404 to any search carrying fieldType.
+    expect(url.searchParams.has('fieldType')).toBe(false);
   });
 
   it('raises OneBillError carrying status, path, and upstream body', async () => {
