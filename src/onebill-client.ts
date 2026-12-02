@@ -32,6 +32,19 @@ export function hashPassword(plaintext: string): string {
   return createHash('sha256').update(plaintext).digest('hex');
 }
 
+/**
+ * What OneBill said went wrong. A structured OAuth body names itself. Anything else (a retired host
+ * answering 405 or 404 in plain text, a gateway page) is reported as its HTTP status and first
+ * line, so a wrong host or a dead endpoint never reads as "unknown error".
+ */
+function upstreamDetail(status: number, body: unknown): string {
+  const structured = body as { error?: string; error_description?: string } | null | undefined;
+  const named = structured?.error_description ?? structured?.error;
+  if (typeof named === 'string' && named !== '') return named;
+  const text = typeof body === 'string' ? body.trim().split('\n')[0].slice(0, 120) : '';
+  return text === '' ? `HTTP ${status}` : `HTTP ${status}: ${text}`;
+}
+
 export interface OneBillClientOptions extends OneBillConfig {
   /** Reuse an existing session instead of logging in again. */
   session?: OneBillSession;
@@ -133,7 +146,7 @@ export class OneBillClient {
       // OneBill returns invalid_client for a bad app credential and
       // invalid_grant for a bad user credential. Surfacing which one it was
       // saves an hour of guessing.
-      const detail = body?.error_description ?? body?.error ?? 'unknown error';
+      const detail = upstreamDetail(response.status, body);
       throw new OneBillError(
         `OneBill authentication failed (${detail}). Tenant "${this.config.tenantId}", user "${username}".`,
         response.status,
@@ -211,7 +224,7 @@ export class OneBillClient {
 
     if (response.status < 200 || response.status >= 300) {
       const body = response.data as { error?: string; error_description?: string } | undefined;
-      const detail = body?.error_description ?? body?.error ?? "unknown error";
+      const detail = upstreamDetail(response.status, body);
       throw new OneBillError(
         `OneBill refresh failed (${detail}). Tenant "${this.config.tenantId}", user "${session.username}".`,
         response.status,
