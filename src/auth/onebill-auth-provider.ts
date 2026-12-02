@@ -127,7 +127,7 @@ function isIssuedCode(value: unknown): value is IssuedCode {
 // Login page
 // ---------------------------------------------------------------------------
 
-function loginPage(options: { error?: string; hidden: string; host: string }): string {
+function loginPage(options: { error?: string; hidden: string; host: string; tenant: string }): string {
   const error = options.error
     ? `<p class="error" role="alert">${options.error.replace(/[<>&]/g, '')}</p>`
     : '';
@@ -144,6 +144,7 @@ function loginPage(options: { error?: string; hidden: string; host: string }): s
   p.sub { margin: 0 0 1.25rem; opacity: .7; font-size: .875rem; }
   label { display: block; font-size: .8rem; font-weight: 600; margin: .75rem 0 .25rem; }
   input { width: 100%; padding: .55rem .65rem; border: 1px solid #c3ccd7; border-radius: 6px; font: inherit; box-sizing: border-box; }
+  p.hint { margin: .35rem 0 0; font-size: .75rem; opacity: .7; }
   button { margin-top: 1.25rem; width: 100%; padding: .6rem; border: 0; border-radius: 6px; background: #1f7ae0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
   .error { background: #fdecec; color: #8c1c1c; padding: .6rem .75rem; border-radius: 6px; font-size: .85rem; }
   @media (prefers-color-scheme: dark) { .error { background: #3a1a1a; color: #ffb4b4; } }
@@ -155,6 +156,7 @@ function loginPage(options: { error?: string; hidden: string; host: string }): s
   ${error}
   <label for="username">Username</label>
   <input id="username" name="username" autocomplete="username" autofocus required>
+  <p class="hint">Your OneBill username looks like name@${options.tenant.replace(/[<>&"]/g, '')}. It is not your email address.</p>
   <label for="password">Password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required>
   ${options.hidden}
@@ -244,7 +246,7 @@ export class OneBillAuthProvider implements OAuthServerProvider {
       maxAge: CODE_TTL_MS,
     });
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.send(loginPage({ hidden: '', host: this.config.host }));
+    res.send(loginPage({ hidden: '', host: this.config.host, tenant: this.config.tenantId }));
   }
 
   /** Handle the login form: exchange the credential upstream, redirect with a code. */
@@ -257,6 +259,7 @@ export class OneBillAuthProvider implements OAuthServerProvider {
           error: 'That sign-in link expired. Start the connection again from your client.',
           hidden: '',
           host: this.config.host,
+          tenant: this.config.tenantId,
         }),
       );
       return;
@@ -279,13 +282,17 @@ export class OneBillAuthProvider implements OAuthServerProvider {
       res.clearCookie(PENDING_COOKIE);
       res.redirect(redirect.toString());
     } catch (err) {
-      const message =
-        err instanceof OneBillError && err.status === 400
+      // OneBill usernames are name@<tenant>. An email address with its own domain is the usual mistake, and
+      // OneBill answers it with a server error, which would otherwise read as an outage.
+      const looksLikeEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(username) && !username.endsWith(`@${this.config.tenantId}`);
+      const message = looksLikeEmail
+        ? `That looks like an email address. OneBill usernames look like name@${this.config.tenantId}.`
+        : err instanceof OneBillError && err.status === 400
           ? 'OneBill rejected that username or password.'
           : 'Could not reach OneBill. Try again shortly.';
       logger.warn('OneBill login failed', { username, error: String(err) });
       res.status(401).setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.send(loginPage({ error: message, hidden: '', host: this.config.host }));
+      res.send(loginPage({ error: message, hidden: '', host: this.config.host, tenant: this.config.tenantId }));
     }
   }
 

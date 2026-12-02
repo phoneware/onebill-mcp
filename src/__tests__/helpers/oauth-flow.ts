@@ -111,11 +111,16 @@ export class OneBillDouble {
   refreshCalls = 0;
   /** When set, the next refresh waits on this before answering. Cleared once taken. */
   gate: Promise<void> | undefined = undefined;
+  /** Usernames whose password grant fails, with the upstream status and body to answer with. */
+  passwordFailures = new Map<string, { status: number; data: unknown }>();
   private serial = 1;
 
   readonly adapter = async (config: AxiosRequestConfig) => {
     const url = String(config.url ?? '');
     if (url.includes('grant_type=password')) {
+      for (const [name, failure] of this.passwordFailures) {
+        if (url.includes(`username=${encodeURIComponent(name)}`)) return respond(config, failure.status, failure.data);
+      }
       return respond(config, 200, { access_token: 'ob-access-login', refresh_token: 'ob-refresh-login', expires_in: 3600 });
     }
     if (!url.includes('grant_type=refresh_token')) {
