@@ -86,6 +86,25 @@ describe('authenticate', () => {
   });
 });
 
+describe('a host that answers without an OAuth body', () => {
+  it('names the HTTP status when a retired host refuses the refresh in plain text', async () => {
+    const { adapter } = stub(405, 'Method Not Allowed');
+    const client = new OneBillClient({ ...CONFIG, adapter });
+    const session = { accessToken: 'old', refreshToken: 'r', username: 'csr.user' };
+
+    await expect(client.refresh(session)).rejects.toThrowError(
+      /HTTP 405: Method Not Allowed.*phoneware.*csr\.user/s,
+    );
+  });
+
+  it('names the HTTP status when login gets an empty body', async () => {
+    const { adapter } = stub(502, '');
+    const client = new OneBillClient({ ...CONFIG, adapter });
+
+    await expect(client.authenticate('csr.user', 'hunter2')).rejects.toThrowError(/HTTP 502\)/);
+  });
+});
+
 describe('session validity', () => {
   it('is false once the expiry is inside the skew window', () => {
     const client = new OneBillClient({

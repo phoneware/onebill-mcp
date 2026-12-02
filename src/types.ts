@@ -19,7 +19,7 @@ export type JsonValue =
 
 /** Credentials and addressing for one OneBill tenant. */
 export interface OneBillConfig {
-  /** e.g. https://phoneware.mycloudbill.com */
+  /** e.g. https://app.onebillsoftware.com */
   host: string;
   clientId: string;
   clientSecret: string;

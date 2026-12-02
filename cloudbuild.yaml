@@ -68,7 +68,7 @@ steps:
       # drifts from the real hostname, discovery breaks for every client.
       # ONEBILL_ENABLE_WRITES stays false until someone decides an agent should
       # be able to bill a customer.
-      - --set-env-vars=^@^ONEBILL_HOST=https://phoneware.mycloudbill.com@ONEBILL_TENANT_ID=phoneware@MCP_BASE_URL=https://mcp.onebill.phoneware.cloud@GOOGLE_CLOUD_PROJECT=$PROJECT_ID@ONEBILL_ENABLE_WRITES=false@LOG_LEVEL=info
+      - --set-env-vars=^@^ONEBILL_HOST=https://app.onebillsoftware.com@ONEBILL_TENANT_ID=phoneware@MCP_BASE_URL=https://mcp.onebill.phoneware.cloud@GOOGLE_CLOUD_PROJECT=$PROJECT_ID@ONEBILL_ENABLE_WRITES=false@LOG_LEVEL=info
 
 substitutions:
   _REGION: us-central1
