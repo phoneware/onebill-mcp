@@ -139,4 +139,53 @@ describe('login', () => {
     expect(cookie).toBeTruthy();
     expect(Buffer.from(cookie, 'base64url').toString('utf8')).not.toContain(challengeFor(PKCE_VERIFIER));
   });
+
+  it('tells the user what a OneBill username looks like', async () => {
+    const { provider } = harness();
+    const response = recordingResponse();
+
+    await provider.authorize(
+      TEST_CLIENT,
+      { codeChallenge: challengeFor(PKCE_VERIFIER), redirectUri: REDIRECT_URI, state: 's', scopes: [] },
+      response as unknown as Response,
+    );
+
+    expect(response.sentBody).toContain('name@phoneware');
+    expect(response.sentBody).toContain('not your email address');
+  });
+
+  it('names the email-address mistake when OneBill answers it with a server error', async () => {
+    const { provider, upstream } = harness();
+    upstream.passwordFailures.set('rick@example.com', { status: 500, data: { error: 'server_error', error_description: 'Not a navigable ResultSet.' } });
+    const authorize = recordingResponse();
+    await provider.authorize(
+      TEST_CLIENT,
+      { codeChallenge: challengeFor(PKCE_VERIFIER), redirectUri: REDIRECT_URI, state: 's', scopes: [] },
+      authorize as unknown as Response,
+    );
+    const response = recordingResponse();
+
+    await provider.handleLogin({ cookies: Object.fromEntries(authorize.cookies) } as unknown as Request, response as unknown as Response, 'rick@example.com', 'pw');
+
+    expect(response.statusCode).toBe(401);
+    expect(response.sentBody).toContain('That looks like an email address');
+    expect(response.sentBody).toContain('name@phoneware');
+    expect(response.sentBody).not.toContain('Try again shortly');
+  });
+
+  it('keeps the outage message for a username in the tenant form', async () => {
+    const { provider, upstream } = harness();
+    upstream.passwordFailures.set('rick@phoneware', { status: 503, data: { error: 'server_error' } });
+    const authorize = recordingResponse();
+    await provider.authorize(
+      TEST_CLIENT,
+      { codeChallenge: challengeFor(PKCE_VERIFIER), redirectUri: REDIRECT_URI, state: 's', scopes: [] },
+      authorize as unknown as Response,
+    );
+    const response = recordingResponse();
+
+    await provider.handleLogin({ cookies: Object.fromEntries(authorize.cookies) } as unknown as Request, response as unknown as Response, 'rick@phoneware', 'pw');
+
+    expect(response.sentBody).toContain('Try again shortly');
+  });
 });
