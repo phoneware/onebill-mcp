@@ -22,6 +22,7 @@ export interface ToolDefinition {
   inputSchema: {
     type: 'object';
     properties: Record<string, unknown>;
+    additionalProperties?: boolean;
     required?: string[];
   };
   /** False for anything that changes state or sends mail. */
@@ -155,9 +156,10 @@ const READ_TOOLS: ToolDefinition[] = [
   {
     name: 'list_orders',
     title: 'List orders',
-    description: 'Orders, optionally narrowed to one billing account.',
+    description: 'Orders, optionally narrowed to one billing account. Scoped results are verified against the requested account.',
     inputSchema: {
       type: 'object',
+      additionalProperties: false,
       properties: {
         account_number: str('Optional account number to filter by'),
         limit: int('Max orders, default 10', 10),
@@ -165,11 +167,15 @@ const READ_TOOLS: ToolDefinition[] = [
       },
     },
     readOnly: true,
-    handler: async (client, args) =>
-      client.getOrders(typeof args.account_number === 'string' ? args.account_number : undefined, {
+    handler: async (client, args) => {
+      if (Object.keys(args).some((key) => !['account_number', 'limit', 'offset'].includes(key))) {
+        throw new Error('list_orders received an unknown argument');
+      }
+      return client.getOrders(Object.hasOwn(args, 'account_number') ? requireString(args, 'account_number') : undefined, {
         limit: optionalInt(args, 'limit'),
         offset: optionalInt(args, 'offset'),
-      }),
+      });
+    },
   },
   {
     name: 'account_summary',

@@ -426,14 +426,40 @@ export class OneBillClient {
   // -------------------------------------------------------------------------
 
   /** Orders, optionally narrowed to one account. */
-  getOrders(accountNumber: string | undefined, page: PageOptions = {}): Promise<JsonValue> {
-    return this.request('GET', '/rest/OrderService/v1/orders', {
+  async getOrders(accountNumber: string | undefined, page: PageOptions = {}): Promise<JsonValue> {
+    if (accountNumber !== undefined && (typeof accountNumber !== 'string' || accountNumber.trim() === '')) {
+      throw new Error('The account number must be a non-empty string');
+    }
+    const response = await this.request('GET', '/rest/OrderService/v1/orders', {
       query: {
-        accountNumber,
+        searchBy: accountNumber === undefined ? undefined : 'accountNumber',
+        searchString: accountNumber,
         startCount: page.offset ?? 0,
         resultCount: page.limit ?? 10,
       },
     });
+    if (accountNumber === undefined) return response;
+
+    if (response === null || typeof response !== 'object' || Array.isArray(response) ||
+        response.status !== 'OK' ||
+        Object.keys(response).some(key => !['totalCount', 'startCount', 'endCount', 'status', 'order', 'validationResponse'].includes(key)) ||
+        typeof response.totalCount !== 'number' || !Number.isInteger(response.totalCount) || response.totalCount < 0) {
+      throw new Error('OneBill returned an ambiguous account order response');
+    }
+    const validation = response.validationResponse;
+    if (validation !== undefined &&
+        (validation === null || typeof validation !== 'object' || Array.isArray(validation) || validation.successful !== true)) {
+      throw new Error('OneBill rejected the account order search');
+    }
+    const orders = response.order;
+    if (orders === undefined && response.totalCount === 0) return response;
+    if (!Array.isArray(orders) || orders.length > response.totalCount) {
+      throw new Error('OneBill returned an ambiguous account order response');
+    }
+    if (orders.some(order => order === null || typeof order !== 'object' || Array.isArray(order) || order.accountNumber !== accountNumber)) {
+      throw new Error('OneBill returned an order whose account could not be verified');
+    }
+    return response;
   }
 
   // -------------------------------------------------------------------------
