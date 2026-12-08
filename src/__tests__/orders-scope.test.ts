@@ -58,7 +58,7 @@ describe('list_orders account scope over MCP', () => {
 
   it('rejects invalid filters instead of returning an unfiltered page', async () => {
     const { client, requests } = await harness(() => page([{ accountNumber: 'B-2' }]));
-    for (const args of [{ account_number: '' }, { account_number: '  ' }, { account_number: null }, { account_number: 123 }, { accountNumber: 'A-1' }]) {
+    for (const args of [{}, { account_number: '' }, { account_number: '  ' }, { account_number: null }, { account_number: 123 }, { accountNumber: 'A-1' }, { all_accounts: false }, { all_accounts: 'true' }, { account_number: 'A-1', all_accounts: true }]) {
       const result = await client.callTool({ name: 'list_orders', arguments: args });
       expect(result.isError, JSON.stringify(args)).toBe(true);
     }
@@ -88,7 +88,7 @@ describe('list_orders account scope over MCP', () => {
     const empty = await client.callTool({ name: 'list_orders', arguments: { account_number: 'A-1' } });
     expect(empty.isError).not.toBe(true);
     expect(JSON.parse((empty.content as Array<{ text: string }>)[0].text).totalCount).toBe(0);
-    const all = await client.callTool({ name: 'list_orders', arguments: {} });
+    const all = await client.callTool({ name: 'list_orders', arguments: { all_accounts: true } });
     expect(all.isError).not.toBe(true);
     expect(JSON.parse((all.content as Array<{ text: string }>)[0].text).order).toEqual([{ accountNumber: 'B-2' }]);
     expect(requests[1].searchParams.has('searchBy')).toBe(false);

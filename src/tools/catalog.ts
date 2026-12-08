@@ -156,22 +156,33 @@ const READ_TOOLS: ToolDefinition[] = [
   {
     name: 'list_orders',
     title: 'List orders',
-    description: 'Orders, optionally narrowed to one billing account. Scoped results are verified against the requested account.',
+    description: 'List orders for account_number, or explicitly set all_accounts=true to list every account visible to the signed-in user.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        account_number: str('Optional account number to filter by'),
+        account_number: str('Billing account number; required unless all_accounts is true'),
+        all_accounts: { type: 'boolean', description: 'Set true to list orders across all accounts visible to the signed-in user' },
         limit: int('Max orders, default 10', 10),
         offset: int('Zero-based offset for paging, default 0', 0),
       },
     },
     readOnly: true,
     handler: async (client, args) => {
-      if (Object.keys(args).some((key) => !['account_number', 'limit', 'offset'].includes(key))) {
+      if (Object.keys(args).some((key) => !['account_number', 'all_accounts', 'limit', 'offset'].includes(key))) {
         throw new Error('list_orders received an unknown argument');
       }
-      return client.getOrders(Object.hasOwn(args, 'account_number') ? requireString(args, 'account_number') : undefined, {
+      if (args.all_accounts !== undefined && typeof args.all_accounts !== 'boolean') {
+        throw new Error('"all_accounts" must be a boolean');
+      }
+      const hasAccount = Object.hasOwn(args, 'account_number');
+      if (hasAccount && args.all_accounts === true) {
+        throw new Error('Choose an account number or all_accounts, not both');
+      }
+      if (!hasAccount && args.all_accounts !== true) {
+        throw new Error('Provide "account_number" or explicitly set "all_accounts" to true');
+      }
+      return client.getOrders(hasAccount ? requireString(args, 'account_number') : undefined, {
         limit: optionalInt(args, 'limit'),
         offset: optionalInt(args, 'offset'),
       });

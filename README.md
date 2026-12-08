@@ -62,7 +62,7 @@ Read tools, always available:
 | `list_invoices` | Invoices for an account, for balance and history questions |
 | `get_invoice` | One invoice, as XML (line items) or PDF (the document) |
 | `list_documents` | Invoices, statements, and the collections notices before a suspension |
-| `list_orders` | Orders, optionally for one account |
+| `list_orders` | Orders for one account, or for all visible accounts with `all_accounts: true` |
 | `account_summary` | Account, recent invoices, and documents in one call |
 | `find_user` | OneBill portal logins by username or role |
 | `call_onebill_api` | Any `/rest/` GET no named tool covers |
