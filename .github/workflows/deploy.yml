@@ -23,7 +23,7 @@ env:
 
 jobs:
   deploy:
-    runs-on: namespace-profile-default
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: google-github-actions/auth@v2
