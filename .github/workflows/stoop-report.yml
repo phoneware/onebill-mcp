@@ -18,7 +18,7 @@ jobs:
   # stoop: exempt -- sends job counts read from CI logs; a skip would skip the report
   report:
     if: github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-default
     timeout-minutes: 10
     permissions:
       actions: read    # list the CI run's jobs and read their logs
