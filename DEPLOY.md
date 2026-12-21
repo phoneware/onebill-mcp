@@ -71,7 +71,7 @@ Cloud Run in `phoneware-edge`, `us-central1`, behind an OAuth 2.1 gate.
    - Ingress: all (public)
    - Service account: `onebill-mcp@phoneware-edge.iam.gserviceaccount.com`
    - Env vars:
-     - `ONEBILL_HOST`: `https://app.onebillsoftware.com`
+     - `ONEBILL_HOST`: `https://app.onebillsoftware.com` (also the host for the report tools' `ui-rest` gateway)
      - `ONEBILL_TENANT_ID`: `phoneware`
      - `MCP_BASE_URL`: `https://mcp.onebill.phoneware.cloud`
      - `GOOGLE_CLOUD_PROJECT`: the project (selects the Firestore store)

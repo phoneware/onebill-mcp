@@ -69,6 +69,13 @@ user credential is wrong. That distinction is the fastest triage you have.
   (`invalid_grant`), so no live call has confirmed field names. First task once
   working credentials exist: run each read tool against a real account and fix
   what the guide got wrong.
+- **Reports ride the web app's `ui-rest` gateway, not `/rest/`.** `subscription_report` and
+  `run_onebill_report` POST to `/ui-rest/GatewayService/report/displayReports` with the same
+  bearer and tenant header as the REST calls. That the gateway accepts our bearer was inferred from
+  the web app, not confirmed: the first live call answers it, and a 401/403 from that path names the
+  path in the error. `isExportCall` is pinned false in `runReport`; do not add an export or a
+  generic `ui-rest` passthrough. Report response shapes are untyped on purpose, and `%25` is the
+  literal "all" the page sends.
 - **Payments have no dedicated tool.** OneBill exposes payment data through
   services this catalog does not name yet; reach them with `call_onebill_api`
   and promote to a named tool once the path is confirmed.

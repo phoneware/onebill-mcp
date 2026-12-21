@@ -246,6 +246,84 @@ const READ_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: 'subscription_report',
+    title: 'Subscriptions on an account, with USOCs',
+    description:
+      'Every subscription on one billing account in a single call: ProductCode, ProductName, PricePlanCode ' +
+      '(the USOC), PricePlanName, plan type, quantity, status, cost and recurring price. Use this to quote or ' +
+      'audit what an account owns instead of parsing invoice XML and looking up each product. Results page ' +
+      'with start_count and result_count; raise result_count to pull more rows per call. The account number is ' +
+      'the plain number shown in OneBill (e.g. 2938), as given by find_subscriber.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        account_number: str('Account number, e.g. 2938'),
+        status: str('Subscription status filter; omit for all statuses'),
+        start_count: int('Zero-based row to start from, default 0', 0),
+        result_count: int('Rows to return, default 50', 50),
+        include_cancelled_provisioning: {
+          type: 'boolean',
+          description: 'Include provisioning attributes for cancelled and pending subscriptions, default false',
+        },
+      },
+      required: ['account_number'],
+    },
+    readOnly: true,
+    handler: async (client, args) =>
+      client.subscriptionReport(requireString(args, 'account_number'), {
+        startCount: optionalInt(args, 'start_count'),
+        resultCount: optionalInt(args, 'result_count'),
+        status: typeof args.status === 'string' && args.status.trim() !== '' ? args.status : undefined,
+        includeCancelledProvisioning: args.include_cancelled_provisioning === true,
+      }),
+  },
+  {
+    name: 'run_onebill_report',
+    title: 'Run any OneBill report',
+    description:
+      'Run a OneBill report by its name as it appears in the web app (Customer > Subscribers > account > ' +
+      'Reports, or the Reports menus), for reports no named tool covers. Read-only: it renders the report and ' +
+      'never exports or emails it. Parameters are the report’s own report_* fields, for example ' +
+      '{"report_account_number": "2938", "report_startCount": 0, "report_resultCount": 50}; "%25" means "all". ' +
+      'Prefer a named tool such as subscription_report when one exists.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        report_name: str('Report name exactly as OneBill shows it, e.g. Subscription Report'),
+        parameters: {
+          type: 'object',
+          description: 'report_* parameters as a flat object',
+          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+        },
+      },
+      required: ['report_name'],
+    },
+    readOnly: true,
+    handler: async (client, args) => {
+      const reportName = requireString(args, 'report_name');
+      if (!/^[A-Za-z0-9][A-Za-z0-9 _&().,'/-]{0,99}$/.test(reportName)) {
+        throw new Error('"report_name" must be a report name as OneBill shows it');
+      }
+      const raw = args.parameters;
+      if (raw !== undefined && (raw === null || typeof raw !== 'object' || Array.isArray(raw))) {
+        throw new Error('"parameters" must be a flat object of report_* fields');
+      }
+      const parameters: Record<string, string | number | boolean | null> = {};
+      for (const [key, value] of Object.entries((raw ?? {}) as Record<string, JsonValue>)) {
+        if (!/^report_[A-Za-z0-9_]+$/.test(key)) {
+          throw new Error(`parameter "${key}" must start with report_`);
+        }
+        if (value !== null && typeof value === 'object') {
+          throw new Error(`parameter "${key}" must be a string, number, boolean, or null`);
+        }
+        parameters[key] = value as string | number | boolean | null;
+      }
+      return client.runReport(reportName, parameters);
+    },
+  },
+  {
     name: 'call_onebill_api',
     title: 'Call any OneBill read endpoint',
     description:

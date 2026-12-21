@@ -27,6 +27,9 @@ import type {
 import { OneBillError } from './types.js';
 import { logger } from './utils/logger.js';
 
+/** What OneBill's report parameters call "all": a URL-encoded `%`, sent literally as the page does. */
+const ALL = '%25';
+
 /** OneBill hashes passwords client-side; the wire never carries the plaintext. */
 export function hashPassword(plaintext: string): string {
   return createHash('sha256').update(plaintext).digest('hex');
@@ -478,5 +481,64 @@ export class OneBillClient {
 
   getUserRoles(): Promise<JsonValue> {
     return this.request('GET', '/rest/UserService/v1/users/roles');
+  }
+
+  // -------------------------------------------------------------------------
+  // Reports
+  // -------------------------------------------------------------------------
+
+  /**
+   * Run a OneBill report the way the web app does: the `ui-rest` gateway on the same host, with the
+   * same bearer and tenant header as `/rest/`. This is the only non-`/rest/` path the client
+   * reaches. It is always a report render: `isExportCall` is pinned false, so nothing is exported
+   * or emailed, and the report name travels as data, never as part of the path.
+   *
+   * Parameters are the page's own `report_*` names. `%` means "all" and must be sent as the literal
+   * `%25` the page sends, which is why the defaults below use it.
+   */
+  runReport(
+    reportName: string,
+    parameters: Record<string, string | number | boolean | null>,
+  ): Promise<JsonValue> {
+    return this.request('POST', '/ui-rest/GatewayService/report/displayReports', {
+      body: {
+        reportDTO: { reportName },
+        reportParameterDTOLst: Object.entries(parameters).map(([parameterName, parameterValue]) => ({
+          parameterName,
+          parameterValue,
+        })),
+        isTriggerProcedure: true,
+        isExportCall: false,
+        isOneView: true,
+      },
+    });
+  }
+
+  /**
+   * The Subscription Report for one account: every subscription with ProductCode, ProductName,
+   * PricePlanCode (the USOC), PricePlanName, plan type, quantity, status, cost and recurring price.
+   * `status`, `partner`, `sellerType` and `accountSubType` default to "all".
+   */
+  subscriptionReport(
+    accountNumber: string,
+    options: {
+      startCount?: number;
+      resultCount?: number;
+      status?: string;
+      includeCancelledProvisioning?: boolean;
+    } = {},
+  ): Promise<JsonValue> {
+    return this.runReport('Subscription Report', {
+      report_account_number: accountNumber,
+      report_subscription_status: options.status ?? ALL,
+      report_partner_filter: ALL,
+      report_seller_type: ALL,
+      report_partyRoleId: null,
+      report_startCount: options.startCount ?? 0,
+      report_resultCount: options.resultCount ?? 50,
+      report_accountSubType: ALL,
+      report_provisioningAttributesForCancelledPendingSubscriptions:
+        options.includeCancelledProvisioning ?? false,
+    });
   }
 }
