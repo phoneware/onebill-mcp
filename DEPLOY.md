@@ -75,7 +75,7 @@ Cloud Run in `phoneware-edge`, `us-central1`, behind an OAuth 2.1 gate.
      - `ONEBILL_TENANT_ID`: `phoneware`
      - `MCP_BASE_URL`: `https://mcp.onebill.phoneware.cloud`
      - `GOOGLE_CLOUD_PROJECT`: the project (selects the Firestore store)
-     - `ONEBILL_ENABLE_WRITES`: `false` (until write tools are audited)
+     - `ONEBILL_ENABLE_WRITES`: `true` (every write tool is guarded: confirm, reason, user approval where supported, audit log; `false` takes them all offline)
    - Secrets:
      - `ONEBILL_CLIENT_ID`: `onebill-client-id:latest`
      - `ONEBILL_CLIENT_SECRET`: `onebill-client-secret:latest`

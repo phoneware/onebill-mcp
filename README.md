@@ -59,22 +59,36 @@ Read tools, always available:
 |---|---|
 | `find_subscriber` | "What is Acme's account number?" Search by name, number, email |
 | `get_subscriber` | Full account detail: contacts, addresses, status, billing config |
-| `list_invoices` | Invoices for an account, for balance and history questions |
+| `list_invoices` | Invoices for an account, for balance and history questions (`all_pages` reads every page) |
 | `get_invoice` | One invoice, as XML (line items) or PDF (the document) |
 | `list_documents` | Invoices, statements, and the collections notices before a suspension |
 | `list_orders` | Orders for one account, or for all visible accounts with `all_accounts: true` |
-| `subscription_report` | Every subscription on an account with ProductCode, PricePlanCode (the USOC), plan, quantity, status and price, in one call |
+| `subscription_report` | Every subscription on an account with ProductCode, PricePlanCode (the USOC), plan, quantity, status and price, in one call (`all_pages` reads every page) |
+| `validate_order` | Dry-run a subscription change; OneBill checks its rules and saves nothing |
 | `run_onebill_report` | Any named OneBill report (read-only, never exported), for reports no named tool covers |
 | `account_summary` | Account, recent invoices, and documents in one call |
 | `find_user` | OneBill portal logins by username or role |
 | `call_onebill_api` | Any `/rest/` GET no named tool covers |
 
-Write tools, gated behind `ONEBILL_ENABLE_WRITES=true`:
+Write tools, on when `ONEBILL_ENABLE_WRITES=true` (it is, in production). Each one requires
+`confirm: true` and a `reason`, asks the signed-in user to approve the exact call where the client
+supports MCP elicitation (a failed or declined prompt sends nothing), runs as that user so OneBill's
+own roles apply, and writes an audit log line with the user, tool, arguments and reason. A write is
+never retried, and an HTTP 200 whose `validationResponse` refuses is reported as an error.
 
 | Tool | What it does |
 |---|---|
-| `modify_invoice` | `reprint` (same number/dates), `regenerate` (recalculate lines), `delete` |
-| `post_payment` | Post an external payment (check, wire, ACH reference) |
+| `post_payment` | Record a CASH or ECHECK payment against one account or one invoice. Card and direct debit are refused |
+| `create_order` | Add, change or cancel subscriptions. Runs `validate_order` first and places nothing if OneBill refuses |
+| `reprint_invoice` | Reprint an invoice, keeping its number. Can re-send the invoice email |
+| `regenerate_invoice` | Rebuild an invoice from current data, keeping its number and dates |
+| `generate_bill` | Bill an account now. Creates a real invoice |
+
+Reads are retried twice on a 429, 502, 503, 504 or network failure; writes are not.
+
+Not built yet: credits and adjustments (the published API has no adjustment endpoint to call) and
+account edits (OneBill replaces the whole subscriber record on a PUT, so an edit has to round-trip
+the entire record and has not been proven safe).
 
 ## Development
 
