@@ -115,5 +115,6 @@ the environment, and it refuses to start without them:
 npm run serve
 ```
 
-Deploys run in GitHub Actions on push to `main` via Cloud Build and Cloud Run
-builds. Never deploy from a workstation.
+This repository does not deploy anything. The hosted service is built from a
+pinned commit of it and deployed by `phoneware/monorepo`; see
+[`DEPLOY.md`](DEPLOY.md). Licensed under [MIT](LICENSE).

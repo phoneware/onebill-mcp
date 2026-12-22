@@ -63,7 +63,10 @@ user credential is wrong. That distinction is the fastest triage you have.
 - **Handlers are async** even when validation is synchronous, so a bad argument
   rejects rather than throwing through the dispatch layer.
 - **Never log a credential.** Not the plaintext, not the hash, not the bearer.
-- **Deploys run in CI** (`rules/ci-cd-deploys`). No local `gcloud run deploy`.
+- **Deploys live in `phoneware/monorepo`** (`infra/terraform/onebill-mcp.tf`,
+  `services/onebill-mcp/`), built from a pinned commit of this repo. This repo
+  is public and has no deploy pipeline: merging here ships nothing until the pin
+  moves. Never commit customer names, account numbers or credentials.
 
 ## Known gaps
 
