@@ -228,6 +228,55 @@ describe('invoice modification', () => {
   });
 });
 
+describe('reports', () => {
+  const session = { accessToken: 'ob-token' } as never;
+
+  it('posts the Subscription Report exactly as the web app does, with the bearer and tenant', async () => {
+    const { adapter, seen } = stub(200, { rows: [] });
+    const client = new OneBillClient({ ...CONFIG, adapter, session });
+
+    await client.subscriptionReport('2938', { startCount: 50, resultCount: 50 });
+
+    expect(seen[0].method).toBe('POST');
+    expect(seen[0].url).toBe('https://phoneware.mycloudbill.com/ui-rest/GatewayService/report/displayReports');
+    expect(seen[0].headers.Authorization).toBe('Bearer ob-token');
+    expect(seen[0].headers['X-OB-Tenant-Identifier']).toBe('phoneware');
+    expect(JSON.parse(seen[0].data as string)).toEqual({
+      reportDTO: { reportName: 'Subscription Report' },
+      reportParameterDTOLst: [
+        { parameterName: 'report_account_number', parameterValue: '2938' },
+        { parameterName: 'report_subscription_status', parameterValue: '%25' },
+        { parameterName: 'report_partner_filter', parameterValue: '%25' },
+        { parameterName: 'report_seller_type', parameterValue: '%25' },
+        { parameterName: 'report_partyRoleId', parameterValue: null },
+        { parameterName: 'report_startCount', parameterValue: 50 },
+        { parameterName: 'report_resultCount', parameterValue: 50 },
+        { parameterName: 'report_accountSubType', parameterValue: '%25' },
+        { parameterName: 'report_provisioningAttributesForCancelledPendingSubscriptions', parameterValue: false },
+      ],
+      isTriggerProcedure: true,
+      isExportCall: false,
+      isOneView: true,
+    });
+  });
+
+  it('never asks for an export, whatever the caller passes', async () => {
+    const { adapter, seen } = stub(200, {});
+    const client = new OneBillClient({ ...CONFIG, adapter, session });
+    await client.runReport('Any Report', { report_x: 1 });
+    expect(JSON.parse(seen[0].data as string)).toMatchObject({ isExportCall: false });
+  });
+
+  it('names the report path and status when the gateway refuses the bearer', async () => {
+    const { adapter } = stub(401, {});
+    const client = new OneBillClient({ ...CONFIG, adapter, session });
+    await expect(client.subscriptionReport('2938')).rejects.toMatchObject({
+      status: 401,
+      path: '/ui-rest/GatewayService/report/displayReports',
+    });
+  });
+});
+
 describe('channel partner proxying', () => {
   it('omits the proxy header when acting as the tenant itself', async () => {
     const { adapter, seen } = stub(200, {});
