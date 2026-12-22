@@ -17,6 +17,7 @@
 
 import axios, { AxiosError, type AxiosInstance, type AxiosRequestConfig, type Method } from 'axios';
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import type {
   JsonValue,
   OneBillConfig,
@@ -26,6 +27,99 @@ import type {
 } from './types.js';
 import { OneBillError } from './types.js';
 import { logger } from './utils/logger.js';
+
+/** The most pages one all-pages read will fetch: a runaway loop must not hammer OneBill. */
+export const MAX_PAGES = 40;
+
+/**
+ * The rows of one list response: the single top-level array in it. OneBill names that array per
+ * endpoint (`invoice`, `order`, `subscriber`) and its `totalCount` is not reliable, so the array is
+ * found by shape. More than one array, or none, means the rows cannot be identified safely.
+ */
+export function rowsOf(page: unknown): { key: string; rows: unknown[] } | undefined {
+  if (page === null || typeof page !== 'object' || Array.isArray(page)) return undefined;
+  const arrays = Object.entries(page).filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]));
+  return arrays.length === 1 ? { key: arrays[0][0], rows: arrays[0][1] } : undefined;
+}
+
+/**
+ * Read every page of a list. `startCount` is a row offset and a short page is the only dependable
+ * end marker, so it stops at the first page with fewer rows than asked for. When a response has no
+ * identifiable rows it returns that page untouched with `paging` saying so, rather than guessing.
+ */
+export async function readAllPages(
+  fetchPage: (offset: number, limit: number) => Promise<JsonValue>,
+  pageSize: number,
+  start = 0,
+): Promise<JsonValue> {
+  let offset = start;
+  let first: JsonValue | undefined;
+  let key = '';
+  const collected: unknown[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const response = await fetchPage(offset, pageSize);
+    const found = rowsOf(response);
+    if (!found) {
+      if (first === undefined) {
+        return { paging: 'rows could not be identified in the response, so only the first page was read', page: response };
+      }
+      break;
+    }
+    first ??= response;
+    key = found.key;
+    collected.push(...found.rows);
+    if (found.rows.length < pageSize) {
+      return { ...(first as Record<string, JsonValue>), [key]: collected as JsonValue[], paging: { pages: page, rows: collected.length, complete: true } };
+    }
+    offset += pageSize;
+  }
+  return {
+    ...((first ?? {}) as Record<string, JsonValue>),
+    [key]: collected as JsonValue[],
+    paging: { pages: MAX_PAGES, rows: collected.length, complete: false, nextOffset: offset },
+  };
+}
+
+/** The fields of one order element this client will send. Anything else is dropped, never forwarded. */
+/** The fields of one order element this client will send. Anything else is dropped, never forwarded. */
+const ORDER_ELEMENT_FIELDS = [
+  'type',
+  'referenceId',
+  'actionType',
+  'quantity',
+  'fulfilledDate',
+  'term',
+  'termMode',
+  'shipAddId',
+] as const;
+
+export type OrderElement = Partial<Record<(typeof ORDER_ELEMENT_FIELDS)[number], string | number>> & {
+  overrideCharge?: Array<{ chargeId: string | number; chargeType: string; amount: number }>;
+};
+
+function orderBody(accountNumber: string, elements: OrderElement[]): JsonValue {
+  return {
+    accountNumber,
+    orderElement: elements.map((element) => {
+      const out: Record<string, JsonValue> = {};
+      for (const field of ORDER_ELEMENT_FIELDS) {
+        const value = element[field];
+        if (value !== undefined) out[field] = value;
+      }
+      if (Array.isArray(element.overrideCharge)) {
+        out.overrideCharge = element.overrideCharge.map((c) => ({
+          chargeId: c.chargeId,
+          chargeType: c.chargeType,
+          amount: c.amount,
+        }));
+      }
+      return out;
+    }),
+  };
+}
+
+/** What OneBill's report parameters call "all": a URL-encoded `%`, sent literally as the page does. */
+const ALL = '%25';
 
 /** OneBill hashes passwords client-side; the wire never carries the plaintext. */
 export function hashPassword(plaintext: string): string {
@@ -56,6 +150,37 @@ export interface OneBillClientOptions extends OneBillConfig {
    */
   adapter?: AxiosRequestConfig['adapter'];
   clock?: () => number;
+  /** Wait between retries. Tests inject a no-op so a retry costs no wall-clock time. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/** Waits before each retry of a safe call: two retries, so three attempts in all. */
+const RETRY_DELAYS_MS = [300, 1200];
+/** The longest a Retry-After header can stretch one wait; an agent call should not hang for minutes. */
+const MAX_RETRY_AFTER_MS = 5_000;
+
+/** A failure worth another try: no answer at all (network, timeout), throttling, or a gateway hiccup. */
+function isTransient(status: number | undefined): boolean {
+  return status === undefined || status === 429 || status === 502 || status === 503 || status === 504;
+}
+
+function retryAfterMs(headers: unknown): number | undefined {
+  const raw = (headers as Record<string, unknown> | undefined)?.['retry-after'];
+  const seconds = typeof raw === 'string' || typeof raw === 'number' ? Number(raw) : NaN;
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds * 1000, MAX_RETRY_AFTER_MS) : undefined;
+}
+
+/** What a OneBill in-band refusal looks like: HTTP 200 whose validationResponse says no. */
+export function inBandRefusals(body: unknown): string[] {
+  const validation = (body as { validationResponse?: { successful?: unknown; validationErrorInfo?: unknown } } | null)
+    ?.validationResponse;
+  if (validation === null || typeof validation !== 'object') return [];
+  const info = Array.isArray(validation.validationErrorInfo) ? validation.validationErrorInfo : [];
+  const lines = info.map((entry: { code?: unknown; message?: unknown }) =>
+    [entry?.code, entry?.message].filter((part) => typeof part === 'string' && part !== '').join(' '),
+  );
+  if (lines.length > 0) return lines;
+  return validation.successful === false ? ['validation failed with no detail'] : [];
 }
 
 export class OneBillClient {
@@ -63,6 +188,7 @@ export class OneBillClient {
   private readonly config: OneBillConfig;
   private session?: OneBillSession;
   private readonly clock: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(options: OneBillClientOptions) {
     this.config = {
@@ -74,6 +200,7 @@ export class OneBillClient {
     };
     this.session = options.session;
     this.clock = options.clock ?? Date.now;
+    this.sleep = options.sleep ?? ((ms) => delay(ms));
     this.http = axios.create({
       baseURL: this.config.host,
       timeout: options.timeoutMs ?? 30_000,
@@ -274,7 +401,12 @@ export class OneBillClient {
   async request<T = JsonValue>(
     method: Method,
     path: string,
-    options: { query?: Record<string, string | number | boolean | undefined>; body?: unknown } = {},
+    options: {
+      query?: Record<string, string | number | boolean | undefined>;
+      body?: unknown;
+      /** A POST that only reads (a report render), so a transient failure may be retried like a GET. */
+      idempotent?: boolean;
+    } = {},
   ): Promise<T> {
     if (!path.startsWith('/')) path = `/${path}`;
 
@@ -286,33 +418,60 @@ export class OneBillClient {
       : '';
     const url = query ? `${path}?${query}` : path;
 
-    try {
-      const response = await this.http.request({
-        method,
-        url,
-        data: options.body,
-        headers: this.headers(),
-      });
+    // Only reads are retried. Repeating a payment or an order after an ambiguous failure could
+    // apply it twice, so a write gets exactly one attempt.
+    const retryable = method.toUpperCase() === 'GET' || options.idempotent === true;
+    const attempts = retryable ? RETRY_DELAYS_MS.length + 1 : 1;
 
-      if (response.status < 200 || response.status >= 300) {
-        throw new OneBillError(
+    for (let attempt = 1; ; attempt++) {
+      let failure: OneBillError;
+      let waitMs: number | undefined;
+      try {
+        const response = await this.http.request({
+          method,
+          url,
+          data: options.body,
+          headers: this.headers(),
+        });
+        if (response.status >= 200 && response.status < 300) return response.data as T;
+        failure = new OneBillError(
           `OneBill ${method} ${path} failed with ${response.status}`,
           response.status,
           path,
           response.data,
         );
+        waitMs = retryAfterMs(response.headers);
+      } catch (err) {
+        const axiosErr = err as AxiosError;
+        failure = new OneBillError(
+          `OneBill ${method} ${path} failed: ${axiosErr.message}`,
+          axiosErr.response?.status,
+          path,
+          axiosErr.response?.data,
+        );
       }
-      return response.data as T;
-    } catch (err) {
-      if (err instanceof OneBillError) throw err;
-      const axiosErr = err as AxiosError;
-      throw new OneBillError(
-        `OneBill ${method} ${path} failed: ${axiosErr.message}`,
-        axiosErr.response?.status,
-        path,
-        axiosErr.response?.data,
-      );
+      if (attempt >= attempts || !isTransient(failure.status)) throw failure;
+      const delay = waitMs ?? RETRY_DELAYS_MS[attempt - 1];
+      logger.warn('OneBill call failed transiently; retrying', { method, path, status: failure.status, attempt });
+      await this.sleep(delay);
     }
+  }
+
+  /**
+   * A write whose HTTP 200 can still be a refusal: OneBill reports validation failures inside the
+   * body. Without this a rejected payment or order reads as success to the model.
+   */
+  private async write<T = JsonValue>(
+    method: Method,
+    path: string,
+    body: unknown,
+  ): Promise<T> {
+    const response = await this.request<T>(method, path, { body });
+    const refusals = inBandRefusals(response);
+    if (refusals.length > 0) {
+      throw new OneBillError(`OneBill refused ${method} ${path}: ${refusals.join('; ')}`, 200, path, response);
+    }
+    return response;
   }
 
   // -------------------------------------------------------------------------
@@ -395,15 +554,13 @@ export class OneBillClient {
     // Reprint defaults to preserving only the number; regenerate preserves the
     // whole envelope so the customer sees the same dates on a corrected bill.
     const isRegenerate = modificationType === 'regenerate';
-    return this.request('PUT', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}/modify`, {
-      body: {
-        modificationType,
-        retainInvoiceNumber: retain.invoiceNumber ?? true,
-        retainDueDate: retain.dueDate ?? isRegenerate,
-        retainInvoiceDate: retain.invoiceDate ?? isRegenerate,
-        retainAutoPayDate: retain.autoPayDate ?? isRegenerate,
-        retainPreviousDue: retain.previousDue ?? isRegenerate,
-      },
+    return this.write('PUT', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}/modify`, {
+      modificationType,
+      retainInvoiceNumber: retain.invoiceNumber ?? true,
+      retainDueDate: retain.dueDate ?? isRegenerate,
+      retainInvoiceDate: retain.invoiceDate ?? isRegenerate,
+      retainAutoPayDate: retain.autoPayDate ?? isRegenerate,
+      retainPreviousDue: retain.previousDue ?? isRegenerate,
     });
   }
 
@@ -412,13 +569,64 @@ export class OneBillClient {
     accountNumber: string,
     options: { billImmediately?: boolean; invoiceNumber?: string; billGroupId?: string } = {},
   ): Promise<JsonValue> {
-    return this.request('POST', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}/bill`, {
-      body: {
-        billImmediately: options.billImmediately !== false,
-        invoiceNumber: options.invoiceNumber ?? '',
-        billGroupId: options.billGroupId ?? '',
-      },
+    return this.write('POST', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}/bill`, {
+      billImmediately: options.billImmediately !== false,
+      invoiceNumber: options.invoiceNumber ?? '',
+      billGroupId: options.billGroupId ?? '',
     });
+  }
+
+  /**
+   * Record a payment received outside OneBill. Account-level or invoice-level, never both, because
+   * OneBill applies an account-level payment to the oldest open invoice and an invoice-level one to
+   * exactly that invoice. Only CASH and ECHECK are accepted: CC and DIRECT DEBIT can drive a charge
+   * through a payment gateway, which is not what "record this check" means.
+   */
+  postPayment(payment: {
+    method: 'CASH' | 'ECHECK';
+    amount: number;
+    accountNumber?: string;
+    invoiceNumber?: string;
+    date?: string;
+    description?: string;
+    referenceNumber?: string;
+  }): Promise<JsonValue> {
+    if ((payment.accountNumber === undefined) === (payment.invoiceNumber === undefined)) {
+      throw new Error('Pass exactly one of account_number (account-level) or invoice_number (invoice-level)');
+    }
+    if (!Number.isFinite(payment.amount) || payment.amount <= 0) {
+      throw new Error('"amount" must be a positive number');
+    }
+    return this.write('POST', '/rest/PaymentService/v1/payment', {
+      paymentMethod: payment.method,
+      paymentAmount: payment.amount,
+      ...(payment.accountNumber === undefined ? {} : { accountNumber: payment.accountNumber }),
+      ...(payment.invoiceNumber === undefined ? {} : { invoiceNumber: payment.invoiceNumber }),
+      ...(payment.date === undefined ? {} : { paymentDate: payment.date }),
+      ...(payment.description === undefined ? {} : { description: payment.description }),
+      ...(payment.referenceNumber === undefined ? {} : { referenceNumber: payment.referenceNumber }),
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Order elements: subscription adds, changes and cancellations
+  // -------------------------------------------------------------------------
+
+  /**
+   * Validate an order without saving it. The body is rebuilt from a closed list of element fields,
+   * so an order-level flag (orderState, billThisOrder) can never ride along and turn a validation
+   * into a purchase. OneBill answers HTTP 200 with the refusals in `validationResponse`.
+   */
+  validateOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
+    return this.request('POST', '/rest/OrderService/v1/order/validate', {
+      body: orderBody(accountNumber, elements),
+      idempotent: true,
+    });
+  }
+
+  /** Place an order. The caller validates first; this sends the same closed-field body to the order service. */
+  createOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
+    return this.write('POST', '/rest/OrderService/v1/order', orderBody(accountNumber, elements));
   }
 
   // -------------------------------------------------------------------------
@@ -478,5 +686,65 @@ export class OneBillClient {
 
   getUserRoles(): Promise<JsonValue> {
     return this.request('GET', '/rest/UserService/v1/users/roles');
+  }
+
+  // -------------------------------------------------------------------------
+  // Reports
+  // -------------------------------------------------------------------------
+
+  /**
+   * Run a OneBill report the way the web app does: the `ui-rest` gateway on the same host, with the
+   * same bearer and tenant header as `/rest/`. This is the only non-`/rest/` path the client
+   * reaches. It is always a report render: `isExportCall` is pinned false, so nothing is exported
+   * or emailed, and the report name travels as data, never as part of the path.
+   *
+   * Parameters are the page's own `report_*` names. `%` means "all" and must be sent as the literal
+   * `%25` the page sends, which is why the defaults below use it.
+   */
+  runReport(
+    reportName: string,
+    parameters: Record<string, string | number | boolean | null>,
+  ): Promise<JsonValue> {
+    return this.request('POST', '/ui-rest/GatewayService/report/displayReports', {
+      idempotent: true,
+      body: {
+        reportDTO: { reportName },
+        reportParameterDTOLst: Object.entries(parameters).map(([parameterName, parameterValue]) => ({
+          parameterName,
+          parameterValue,
+        })),
+        isTriggerProcedure: true,
+        isExportCall: false,
+        isOneView: true,
+      },
+    });
+  }
+
+  /**
+   * The Subscription Report for one account: every subscription with ProductCode, ProductName,
+   * PricePlanCode (the USOC), PricePlanName, plan type, quantity, status, cost and recurring price.
+   * `status`, `partner`, `sellerType` and `accountSubType` default to "all".
+   */
+  subscriptionReport(
+    accountNumber: string,
+    options: {
+      startCount?: number;
+      resultCount?: number;
+      status?: string;
+      includeCancelledProvisioning?: boolean;
+    } = {},
+  ): Promise<JsonValue> {
+    return this.runReport('Subscription Report', {
+      report_account_number: accountNumber,
+      report_subscription_status: options.status ?? ALL,
+      report_partner_filter: ALL,
+      report_seller_type: ALL,
+      report_partyRoleId: null,
+      report_startCount: options.startCount ?? 0,
+      report_resultCount: options.resultCount ?? 50,
+      report_accountSubType: ALL,
+      report_provisioningAttributesForCancelledPendingSubscriptions:
+        options.includeCancelledProvisioning ?? false,
+    });
   }
 }

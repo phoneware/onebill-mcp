@@ -12,8 +12,9 @@
  * sit behind ONEBILL_ENABLE_WRITES and are annotated destructive.
  */
 
-import type { OneBillClient } from '../onebill-client.js';
+import { inBandRefusals, readAllPages, type OneBillClient, type OrderElement } from '../onebill-client.js';
 import type { JsonValue } from '../types.js';
+import { guardWriteTool } from './guard.js';
 
 export interface ToolDefinition {
   name: string;
@@ -44,6 +45,38 @@ function requireString(args: Record<string, JsonValue>, key: string): string {
   }
   return value;
 }
+
+/** The order elements a caller passed: a non-empty list of flat objects. Field filtering happens in the client. */
+function requireElements(args: Record<string, JsonValue>): OrderElement[] {
+  const value = args.elements;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 50) {
+    throw new Error('"elements" must be a list of 1 to 50 order elements');
+  }
+  for (const element of value) {
+    if (element === null || typeof element !== 'object' || Array.isArray(element)) {
+      throw new Error('each order element must be an object');
+    }
+  }
+  return value as unknown as OrderElement[];
+}
+
+const ORDER_ELEMENT_SCHEMA = {
+  type: 'array',
+  description:
+    'Order elements: {type, referenceId (the price plan ID, not its code), actionType, quantity, fulfilledDate, ' +
+    'term, termMode, shipAddId, overrideCharge[{chargeId, chargeType, amount}]}. Only these fields are sent.',
+  items: { type: 'object' },
+};
+
+/** OneBill caps a page at 50 rows, so an all-pages read asks for exactly that. */
+const ALL_PAGES_SIZE = 50;
+
+const allPagesFlag = {
+  type: 'boolean',
+  description:
+    'Read every page (50 rows at a time, up to 2000 rows) instead of one, starting at the offset. The result says ' +
+    'whether it is complete. Default false.',
+};
 
 function optionalInt(args: Record<string, JsonValue>, key: string): number | undefined {
   const value = args[key];
@@ -108,15 +141,22 @@ const READ_TOOLS: ToolDefinition[] = [
         account_number: str('Account number, e.g. SR1707'),
         limit: int('Max invoices, default 10', 10),
         offset: int('Zero-based offset for paging, default 0', 0),
+        all_pages: allPagesFlag,
       },
       required: ['account_number'],
     },
     readOnly: true,
-    handler: async (client, args) =>
-      client.getInvoices(requireString(args, 'account_number'), {
-        limit: optionalInt(args, 'limit'),
-        offset: optionalInt(args, 'offset'),
-      }),
+    handler: async (client, args) => {
+      const account = requireString(args, 'account_number');
+      if (args.all_pages === true) {
+        return readAllPages(
+          (offset, limit) => client.getInvoices(account, { offset, limit }),
+          ALL_PAGES_SIZE,
+          optionalInt(args, 'offset') ?? 0,
+        );
+      }
+      return client.getInvoices(account, { limit: optionalInt(args, 'limit'), offset: optionalInt(args, 'offset') });
+    },
   },
   {
     name: 'get_invoice',
@@ -246,6 +286,117 @@ const READ_TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: 'subscription_report',
+    title: 'Subscriptions on an account, with USOCs',
+    description:
+      'Every subscription on one billing account in a single call: ProductCode, ProductName, PricePlanCode ' +
+      '(the USOC), PricePlanName, plan type, quantity, status, cost and recurring price. Use this to quote or ' +
+      'audit what an account owns instead of parsing invoice XML and looking up each product. Results page ' +
+      'with start_count and result_count; raise result_count to pull more rows per call. The account number is ' +
+      'the plain number shown in OneBill (e.g. 2938), as given by find_subscriber.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        account_number: str('Account number, e.g. 2938'),
+        status: str('Subscription status filter; omit for all statuses'),
+        start_count: int('Zero-based row to start from, default 0', 0),
+        result_count: int('Rows to return, default 50', 50),
+        all_pages: allPagesFlag,
+        include_cancelled_provisioning: {
+          type: 'boolean',
+          description: 'Include provisioning attributes for cancelled and pending subscriptions, default false',
+        },
+      },
+      required: ['account_number'],
+    },
+    readOnly: true,
+    handler: async (client, args) => {
+      const account = requireString(args, 'account_number');
+      const status = typeof args.status === 'string' && args.status.trim() !== '' ? args.status : undefined;
+      const includeCancelledProvisioning = args.include_cancelled_provisioning === true;
+      if (args.all_pages === true) {
+        return readAllPages(
+          (startCount, resultCount) =>
+            client.subscriptionReport(account, { startCount, resultCount, status, includeCancelledProvisioning }),
+          ALL_PAGES_SIZE,
+          optionalInt(args, 'start_count') ?? 0,
+        );
+      }
+      return client.subscriptionReport(account, {
+        startCount: optionalInt(args, 'start_count'),
+        resultCount: optionalInt(args, 'result_count'),
+        status,
+        includeCancelledProvisioning,
+      });
+    },
+  },
+  {
+    name: 'validate_order',
+    title: 'Check an order without placing it',
+    description:
+      'Dry-run a subscription change (add, change quantity, cancel) for one account: OneBill checks the order ' +
+      'against its business rules and saves nothing. Returns ok true, or ok false with the refusals. Always run ' +
+      'this before create_order. Order-level flags cannot be passed, so this can never place an order.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { account_number: str('Account number, e.g. 2938'), elements: ORDER_ELEMENT_SCHEMA },
+      required: ['account_number', 'elements'],
+    },
+    readOnly: true,
+    handler: async (client, args) => {
+      const response = await client.validateOrder(requireString(args, 'account_number'), requireElements(args));
+      const problems = inBandRefusals(response);
+      return problems.length > 0 ? { ok: false, problems, response } : { ok: true, response };
+    },
+  },
+  {
+    name: 'run_onebill_report',
+    title: 'Run any OneBill report',
+    description:
+      'Run a OneBill report by its name as it appears in the web app (Customer > Subscribers > account > ' +
+      'Reports, or the Reports menus), for reports no named tool covers. Read-only: it renders the report and ' +
+      'never exports or emails it. Parameters are the report’s own report_* fields, for example ' +
+      '{"report_account_number": "2938", "report_startCount": 0, "report_resultCount": 50}; "%25" means "all". ' +
+      'Prefer a named tool such as subscription_report when one exists.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        report_name: str('Report name exactly as OneBill shows it, e.g. Subscription Report'),
+        parameters: {
+          type: 'object',
+          description: 'report_* parameters as a flat object',
+          additionalProperties: { type: ['string', 'number', 'boolean', 'null'] },
+        },
+      },
+      required: ['report_name'],
+    },
+    readOnly: true,
+    handler: async (client, args) => {
+      const reportName = requireString(args, 'report_name');
+      if (!/^[A-Za-z0-9][A-Za-z0-9 _&().,'/-]{0,99}$/.test(reportName)) {
+        throw new Error('"report_name" must be a report name as OneBill shows it');
+      }
+      const raw = args.parameters;
+      if (raw !== undefined && (raw === null || typeof raw !== 'object' || Array.isArray(raw))) {
+        throw new Error('"parameters" must be a flat object of report_* fields');
+      }
+      const parameters: Record<string, string | number | boolean | null> = {};
+      for (const [key, value] of Object.entries((raw ?? {}) as Record<string, JsonValue>)) {
+        if (!/^report_[A-Za-z0-9_]+$/.test(key)) {
+          throw new Error(`parameter "${key}" must start with report_`);
+        }
+        if (value !== null && typeof value === 'object') {
+          throw new Error(`parameter "${key}" must be a string, number, boolean, or null`);
+        }
+        parameters[key] = value as string | number | boolean | null;
+      }
+      return client.runReport(reportName, parameters);
+    },
+  },
+  {
     name: 'call_onebill_api',
     title: 'Call any OneBill read endpoint',
     description:
@@ -313,6 +464,66 @@ const WRITE_TOOLS: ToolDefinition[] = [
     handler: async (client, args) => client.modifyInvoice(requireString(args, 'invoice_number'), 'regenerate'),
   },
   {
+    name: 'post_payment',
+    title: 'Record a payment',
+    description:
+      'Record a payment received outside OneBill (a check or cash), for one account or one invoice, never both. ' +
+      'An account-level payment is applied to the oldest open invoice regardless of what the customer intended, so ' +
+      'prefer invoice_number when the customer named an invoice. Card and direct-debit charges are not supported here.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        method: str('CASH or ECHECK'),
+        amount: { type: 'number', description: 'Payment amount in dollars, greater than zero' },
+        account_number: str('Account-level payment: the account number. Omit when paying one invoice.'),
+        invoice_number: str('Invoice-level payment: the invoice number. Omit when paying at account level.'),
+        payment_date: str('Date the payment was made, as OneBill expects (YYYY-MM-DD). Optional'),
+        description: str('Free-text description. Optional'),
+        reference_number: str('Check number, wire or ACH reference. Optional'),
+      },
+      required: ['method', 'amount'],
+    },
+    readOnly: false,
+    handler: async (client, args) => {
+      const method = requireString(args, 'method').toUpperCase();
+      if (method !== 'CASH' && method !== 'ECHECK') throw new Error('"method" must be CASH or ECHECK');
+      const optional = (key: string) =>
+        typeof args[key] === 'string' && (args[key] as string).trim() !== '' ? (args[key] as string).trim() : undefined;
+      return client.postPayment({
+        method,
+        amount: Number(args.amount),
+        accountNumber: optional('account_number'),
+        invoiceNumber: optional('invoice_number'),
+        date: optional('payment_date'),
+        description: optional('description'),
+        referenceNumber: optional('reference_number'),
+      });
+    },
+  },
+  {
+    name: 'create_order',
+    title: 'Change an account’s subscriptions',
+    description:
+      'Place an order that adds, changes or cancels subscriptions on one account. It runs validate_order first and ' +
+      'places nothing if OneBill refuses; the refusals come back instead. A real order can bill the customer, so ' +
+      'show the user the validated elements before calling.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { account_number: str('Account number, e.g. 2938'), elements: ORDER_ELEMENT_SCHEMA },
+      required: ['account_number', 'elements'],
+    },
+    readOnly: false,
+    handler: async (client, args) => {
+      const account = requireString(args, 'account_number');
+      const elements = requireElements(args);
+      const problems = inBandRefusals(await client.validateOrder(account, elements));
+      if (problems.length > 0) return { placed: false, problems };
+      return { placed: true, response: await client.createOrder(account, elements) };
+    },
+  },
+  {
     name: 'generate_bill',
     title: 'Generate a bill',
     description:
@@ -342,7 +553,7 @@ export function writesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
 
 /** The tool set for this deployment. */
 export function getToolCatalog(env: NodeJS.ProcessEnv = process.env): ToolDefinition[] {
-  return writesEnabled(env) ? [...READ_TOOLS, ...WRITE_TOOLS] : [...READ_TOOLS];
+  return writesEnabled(env) ? [...READ_TOOLS, ...WRITE_TOOLS.map(guardWriteTool)] : [...READ_TOOLS];
 }
 
 export { READ_TOOLS, WRITE_TOOLS };
