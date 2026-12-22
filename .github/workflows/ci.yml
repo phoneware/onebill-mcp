@@ -28,6 +28,9 @@ jobs:
       - uses: jwaldrip/stoop@v0
         with:
           scope: test
+          shared-passes: ${{ github.event.sender.type == 'User' && github.actor == github.event.sender.login && github.triggering_actor == github.actor && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.user.type == 'User' && github.event.pull_request.head.repo.full_name == github.repository)) && 'managed' || '' }}
+        env:
+          STOOP_SECRET_KEY: ${{ github.event.sender.type == 'User' && github.actor == github.event.sender.login && github.triggering_actor == github.actor && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.user.type == 'User' && github.event.pull_request.head.repo.full_name == github.repository)) && secrets.STOOP_SECRET_KEY || '' }}
       - run: npm run typecheck
         shell: stoop sh {0}
       - run: npm test
