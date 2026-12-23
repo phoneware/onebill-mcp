@@ -79,7 +79,9 @@ user credential is wrong. That distinction is the fastest triage you have.
 - **Write request shapes come from the published OpenAPI spec and the
   `dszp/n8n-nodes-onebill` node, not from a live call.** `post_payment` follows
   the spec's payment parameter table; `create_order` and `validate_order` use the
-  closed element-field list that node sends. No write has been run against a
+  closed element-field list that node sends, restricted to new lines
+  (`actionType: New`). Do not add quantity changes or cancellations until OneBill
+  has said how they behave. No write has been run against a
   tenant, because a test must not write to the live billing system. Prove each
   one with a real, intended action under the post-deploy gate in the PR.
 - **The web app's reports are out of reach.** Its report gateway (`/ui-rest/`) takes only a cookie

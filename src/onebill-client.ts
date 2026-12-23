@@ -93,7 +93,12 @@ function isWebPage(body: unknown): boolean {
   return /^<(?:!doctype\s+html|html)[\s>]/i.test(rest);
 }
 
-/** The fields of one order element this client will send. Anything else is dropped, never forwarded. */
+/**
+ * The fields of one order element this client will send. An order here only adds new lines: changing or
+ * cancelling an existing subscription needs its identifier, and OneBill has not confirmed how it behaves
+ * (whether quantity is the new total or a difference, how it prorates). A request that asks for more is
+ * refused rather than trimmed and sent.
+ */
 const ORDER_ELEMENT_FIELDS = [
   'type',
   'referenceId',
@@ -113,11 +118,26 @@ function orderBody(accountNumber: string, elements: OrderElement[]): JsonValue {
   return {
     accountNumber,
     orderElement: elements.map((element) => {
+      const unsupported = Object.keys(element).filter(
+        (key) => key !== 'overrideCharge' && !(ORDER_ELEMENT_FIELDS as readonly string[]).includes(key),
+      );
+      if (unsupported.length > 0) {
+        throw new Error(`Order element fields not supported: ${unsupported.join(', ')}. Nothing was sent to OneBill.`);
+      }
+      if (element.actionType !== undefined && element.actionType !== 'New') {
+        throw new Error(
+          'Only actionType "New" is supported. Changing or cancelling an existing subscription has to be done in OneBill. Nothing was sent.',
+        );
+      }
+      if (element.referenceId === undefined || !(Number(element.quantity) > 0)) {
+        throw new Error('Each order element needs referenceId (the price plan ID) and a quantity above zero.');
+      }
       const out: Record<string, JsonValue> = {};
       for (const field of ORDER_ELEMENT_FIELDS) {
         const value = element[field];
         if (value !== undefined) out[field] = value;
       }
+      out.actionType = 'New';
       if (Array.isArray(element.overrideCharge)) {
         out.overrideCharge = element.overrideCharge.map((c) => ({
           chargeId: c.chargeId,
@@ -631,7 +651,7 @@ export class OneBillClient {
    * so an order-level flag (orderState, billThisOrder) can never ride along and turn a validation
    * into a purchase. OneBill answers HTTP 200 with the refusals in `validationResponse`.
    */
-  validateOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
+  async validateOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
     return this.request('POST', '/rest/OrderService/v1/order/validate', {
       body: orderBody(accountNumber, elements),
       idempotent: true,
@@ -639,7 +659,7 @@ export class OneBillClient {
   }
 
   /** Place an order. The caller validates first; this sends the same closed-field body to the order service. */
-  createOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
+  async createOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
     return this.write('POST', '/rest/OrderService/v1/order', orderBody(accountNumber, elements));
   }
 
