@@ -75,7 +75,9 @@ const ORDER_ELEMENT_SCHEMA = {
       },
       actionType: { type: 'string', enum: ['New'], description: 'Only New is supported' },
       quantity: { type: 'number', description: 'How many to add, above zero' },
-      fulfilledDate: str('Fulfilment date. Optional'),
+      fulfilledDate: str(
+        'The date billing starts, with its offset, e.g. 2026-12-23T00:00:00-07:00. OneBill refuses an order without it',
+      ),
       term: { type: 'integer', description: 'Term length. Optional' },
       termMode: str('D, M or Y. Required with term'),
       shipAddId: { type: 'integer', description: 'Shipping address ID from get_subscriber. Optional' },
@@ -94,7 +96,7 @@ const ORDER_ELEMENT_SCHEMA = {
         },
       },
     },
-    required: ['referenceId', 'quantity'],
+    required: ['referenceId', 'quantity', 'fulfilledDate'],
   },
 };
 
@@ -348,7 +350,7 @@ const READ_TOOLS: ToolDefinition[] = [
     description:
       'Ask OneBill to check an order for new subscription lines on one account against its business rules, without ' +
       'placing it. Returns ok true, or ok false with the refusals. Always run this before create_order. ' +
-      'Order-level flags cannot be passed, so this cannot place an order.',
+      'It calls OneBill’s validate endpoint, which saves nothing.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -471,7 +473,8 @@ const WRITE_TOOLS: ToolDefinition[] = [
     name: 'create_order',
     title: 'Add subscription lines to an account',
     description:
-      'Place an order that adds new subscription lines to one account. It cannot change the quantity of, or cancel, ' +
+      'Place an order that adds new subscription lines to one account. It is not invoiced on the spot: it lands on ' +
+      'the next bill. It cannot change the quantity of, or cancel, ' +
       'an existing subscription; that has to be done in OneBill. It runs validate_order first and places nothing if ' +
       'OneBill refuses; the refusals come back instead. A real order can bill the customer, so show the user the ' +
       'validated elements before calling.',

@@ -114,9 +114,21 @@ export type OrderElement = Partial<Record<(typeof ORDER_ELEMENT_FIELDS)[number],
   overrideCharge?: Array<{ chargeId: string | number; chargeType: string; amount: number }>;
 };
 
+/**
+ * OneBill's order states: 1005 (Pending Billing) is the one its guide uses to place an order, and
+ * the one Phoneware's ordering app sends in production. 1001 is a draft and 1002 a quote.
+ */
+const ORDER_STATE_PLACE = 1005;
+
+/**
+ * The order-level fields are fixed here and never come from the caller: the order is placed, and it
+ * is not invoiced on the spot (billThisOrder false), so it lands on the next bill.
+ */
 function orderBody(accountNumber: string, elements: OrderElement[]): JsonValue {
   return {
     accountNumber,
+    orderState: ORDER_STATE_PLACE,
+    billThisOrder: false,
     orderElement: elements.map((element) => {
       const unsupported = Object.keys(element).filter(
         (key) => key !== 'overrideCharge' && !(ORDER_ELEMENT_FIELDS as readonly string[]).includes(key),
@@ -131,6 +143,9 @@ function orderBody(accountNumber: string, elements: OrderElement[]): JsonValue {
       }
       if (element.referenceId === undefined || !(Number(element.quantity) > 0)) {
         throw new Error('Each order element needs referenceId (the price plan ID) and a quantity above zero.');
+      }
+      if (typeof element.fulfilledDate !== 'string' || element.fulfilledDate.trim() === '') {
+        throw new Error('Each order element needs fulfilledDate, the date billing starts. OneBill refuses an order without it.');
       }
       const out: Record<string, JsonValue> = {};
       for (const field of ORDER_ELEMENT_FIELDS) {
@@ -502,6 +517,11 @@ export class OneBillClient {
   ): Promise<T> {
     const response = await this.request<T>(method, path, { body });
     const refusals = inBandRefusals(response);
+    // Every successful write answers status "OK"; anything else is a refusal, even with no detail.
+    const status = (response as { status?: unknown } | null)?.status;
+    if (refusals.length === 0 && typeof status === 'string' && status !== 'OK') {
+      refusals.push(`status ${status}`);
+    }
     if (refusals.length > 0) {
       throw new OneBillError(`OneBill refused ${method} ${path}: ${refusals.join('; ')}`, 200, path, response);
     }
@@ -605,8 +625,8 @@ export class OneBillClient {
   ): Promise<JsonValue> {
     return this.write('POST', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}/bill`, {
       billImmediately: options.billImmediately !== false,
-      invoiceNumber: options.invoiceNumber ?? '',
-      billGroupId: options.billGroupId ?? '',
+      ...(options.invoiceNumber === undefined ? {} : { invoiceNumber: options.invoiceNumber }),
+      ...(options.billGroupId === undefined ? {} : { billGroupId: options.billGroupId }),
     });
   }
 
@@ -647,9 +667,9 @@ export class OneBillClient {
   // -------------------------------------------------------------------------
 
   /**
-   * Validate an order without saving it. The body is rebuilt from a closed list of element fields,
-   * so an order-level flag (orderState, billThisOrder) can never ride along and turn a validation
-   * into a purchase. OneBill answers HTTP 200 with the refusals in `validationResponse`.
+   * Validate an order without saving it: OneBill's guide says this call commits nothing. The body is
+   * the same one createOrder sends, rebuilt from a closed list of element fields. OneBill answers
+   * HTTP 200 with the refusals in `validationResponse`.
    */
   async validateOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
     return this.request('POST', '/rest/OrderService/v1/order/validate', {
