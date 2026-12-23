@@ -19,8 +19,7 @@ function fakeClient(overrides: Partial<Record<keyof OneBillClient, unknown>> = {
     getOrders: vi.fn().mockResolvedValue({ orders: [] }),
     searchUsers: vi.fn().mockResolvedValue({ users: [] }),
     request: vi.fn().mockResolvedValue({ raw: true }),
-    runReport: vi.fn().mockResolvedValue({ rows: [] }),
-    subscriptionReport: vi.fn().mockResolvedValue({ rows: [] }),
+    getSubscriptions: vi.fn().mockResolvedValue({ status: 'OK', subscriptions: [] }),
     modifyInvoice: vi.fn().mockResolvedValue({ done: true }),
     generateBill: vi.fn().mockResolvedValue({ invoiceNumber: 'INV-9' }),
     ...overrides,
@@ -94,55 +93,6 @@ describe('call_onebill_api', () => {
     const client = fakeClient();
     await tool('call_onebill_api').handler(client, { path: '/rest/x', query: 'nope' });
     expect(client.request).toHaveBeenCalledWith('GET', '/rest/x', { query: undefined });
-  });
-});
-
-describe('subscription_report', () => {
-  it('asks for one account and defaults paging to the first page', async () => {
-    const client = fakeClient();
-    await tool('subscription_report').handler(client, { account_number: '2938' });
-    expect(client.subscriptionReport).toHaveBeenCalledWith('2938', {
-      startCount: undefined,
-      resultCount: undefined,
-      status: undefined,
-      includeCancelledProvisioning: false,
-    });
-  });
-
-  it('passes paging through and refuses a missing account', async () => {
-    const client = fakeClient();
-    await tool('subscription_report').handler(client, {
-      account_number: '2938',
-      start_count: 50,
-      result_count: 500,
-    });
-    expect(client.subscriptionReport).toHaveBeenCalledWith('2938', expect.objectContaining({ startCount: 50, resultCount: 500 }));
-    await expect(tool('subscription_report').handler(client, {})).rejects.toThrow(/account_number/);
-  });
-});
-
-describe('run_onebill_report', () => {
-  it('runs a named report with report_* parameters', async () => {
-    const client = fakeClient();
-    await tool('run_onebill_report').handler(client, {
-      report_name: 'Subscription Report',
-      parameters: { report_account_number: '2938', report_startCount: 0, report_partyRoleId: null },
-    });
-    expect(client.runReport).toHaveBeenCalledWith('Subscription Report', {
-      report_account_number: '2938',
-      report_startCount: 0,
-      report_partyRoleId: null,
-    });
-  });
-
-  it('rejects parameters that are not report_* fields, nested values, or a path-like name', async () => {
-    const client = fakeClient();
-    const run = (args: Record<string, unknown>) => tool('run_onebill_report').handler(client, args as never);
-    await expect(run({ report_name: 'X', parameters: { isExportCall: true } })).rejects.toThrow(/report_/);
-    await expect(run({ report_name: 'X', parameters: { report_a: { b: 1 } } })).rejects.toThrow(/string, number/);
-    await expect(run({ report_name: '../../rest/x' })).rejects.toThrow(/report name/);
-    await expect(run({ report_name: 'X', parameters: ['a'] })).rejects.toThrow(/flat object/);
-    expect(client.runReport).not.toHaveBeenCalled();
   });
 });
 

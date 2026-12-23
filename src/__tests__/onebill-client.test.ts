@@ -228,52 +228,30 @@ describe('invoice modification', () => {
   });
 });
 
-describe('reports', () => {
+describe('a web page where data was expected', () => {
   const session = { accessToken: 'ob-token' } as never;
+  const loginPage = '<!-- OneBill Login Page  -->\n\n\n<!DOCTYPE html>\n<html lang="en"><head></head></html>';
 
-  it('posts the Subscription Report exactly as the web app does, with the bearer and tenant', async () => {
-    const { adapter, seen } = stub(200, { rows: [] });
+  it('is an error, not a result, even on HTTP 200, and the markup is not passed on', async () => {
+    const { adapter, seen } = stub(200, loginPage);
     const client = new OneBillClient({ ...CONFIG, adapter, session });
 
-    await client.subscriptionReport('2938', { startCount: 50, resultCount: 50 });
+    const failure = await client.request('GET', '/rest/x').then(
+      () => undefined,
+      (err: unknown) => err as OneBillError,
+    );
 
-    expect(seen[0].method).toBe('POST');
-    expect(seen[0].url).toBe('https://phoneware.mycloudbill.com/ui-rest/GatewayService/report/displayReports');
-    expect(seen[0].headers.Authorization).toBe('Bearer ob-token');
-    expect(seen[0].headers['X-OB-Tenant-Identifier']).toBe('phoneware');
-    expect(JSON.parse(seen[0].data as string)).toEqual({
-      reportDTO: { reportName: 'Subscription Report' },
-      reportParameterDTOLst: [
-        { parameterName: 'report_account_number', parameterValue: '2938' },
-        { parameterName: 'report_subscription_status', parameterValue: '%25' },
-        { parameterName: 'report_partner_filter', parameterValue: '%25' },
-        { parameterName: 'report_seller_type', parameterValue: '%25' },
-        { parameterName: 'report_partyRoleId', parameterValue: null },
-        { parameterName: 'report_startCount', parameterValue: 50 },
-        { parameterName: 'report_resultCount', parameterValue: 50 },
-        { parameterName: 'report_accountSubType', parameterValue: '%25' },
-        { parameterName: 'report_provisioningAttributesForCancelledPendingSubscriptions', parameterValue: false },
-      ],
-      isTriggerProcedure: true,
-      isExportCall: false,
-      isOneView: true,
-    });
+    expect(failure).toBeInstanceOf(OneBillError);
+    expect(failure).toMatchObject({ status: 200, path: '/rest/x', body: undefined });
+    expect(failure?.message).toMatch(/web page, not data/);
+    expect(seen).toHaveLength(1);
   });
 
-  it('never asks for an export, whatever the caller passes', async () => {
-    const { adapter, seen } = stub(200, {});
+  it('still returns invoice XML, which is data', async () => {
+    const xml = '<?xml version="1.0"?><invoice><invoiceNumber>INV-1</invoiceNumber></invoice>';
+    const { adapter } = stub(200, xml);
     const client = new OneBillClient({ ...CONFIG, adapter, session });
-    await client.runReport('Any Report', { report_x: 1 });
-    expect(JSON.parse(seen[0].data as string)).toMatchObject({ isExportCall: false });
-  });
-
-  it('names the report path and status when the gateway refuses the bearer', async () => {
-    const { adapter } = stub(401, {});
-    const client = new OneBillClient({ ...CONFIG, adapter, session });
-    await expect(client.subscriptionReport('2938')).rejects.toMatchObject({
-      status: 401,
-      path: '/ui-rest/GatewayService/report/displayReports',
-    });
+    await expect(client.getInvoice('INV-1', 'xml')).resolves.toBe(xml);
   });
 });
 
