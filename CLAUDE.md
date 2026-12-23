@@ -82,13 +82,10 @@ user credential is wrong. That distinction is the fastest triage you have.
   closed element-field list that node sends. No write has been run against a
   tenant, because a test must not write to the live billing system. Prove each
   one with a real, intended action under the post-deploy gate in the PR.
-- **Reports ride the web app's `ui-rest` gateway, not `/rest/`.** `subscription_report` and
-  `run_onebill_report` POST to `/ui-rest/GatewayService/report/displayReports` with the same
-  bearer and tenant header as the REST calls. That the gateway accepts our bearer was inferred from
-  the web app, not confirmed: the first live call answers it, and a 401/403 from that path names the
-  path in the error. `isExportCall` is pinned false in `runReport`; do not add an export or a
-  generic `ui-rest` passthrough. Report response shapes are untyped on purpose, and `%25` is the
-  literal "all" the page sends.
+- **The web app's reports are out of reach.** Its report gateway (`/ui-rest/`) takes only a cookie
+  login and answers an API token with the login page as HTTP 200 (seen live). `subscription_report`
+  therefore joins `/rest/` subscriptions with invoice JSON on `subsOfferId`; see
+  `src/subscription-report.ts`. The client turns any web page in a response into an error.
 - **Account edits and adjustments are not built.** OneBill replaces the whole
   subscriber record on a PUT, so an edit means reading the full record and
   writing it back; the spec has no adjustment or credit endpoint.

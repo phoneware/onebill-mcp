@@ -255,9 +255,9 @@ describe('retry', () => {
     expect(seen).toHaveLength(1);
   });
 
-  it('retries a report render, which is a POST that only reads', async () => {
-    const { client, seen } = scripted([{ status: 503 }, { status: 200, data: { rows: [] } }]);
-    await client.subscriptionReport('2938');
+  it('retries an order validation, which is a POST that only reads', async () => {
+    const { client, seen } = scripted([{ status: 503 }, { status: 200, data: {} }]);
+    await client.validateOrder('SR1707', [{ actionType: 'ADD', quantity: 1 }]);
     expect(seen).toHaveLength(2);
   });
 });

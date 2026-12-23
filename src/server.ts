@@ -21,7 +21,7 @@ import type { JsonValue, OneBillSession } from './types.js';
 import { logger } from './utils/logger.js';
 
 export const SERVER_NAME = 'onebill';
-export const SERVER_VERSION = '0.2.0';
+export const SERVER_VERSION = '0.2.1';
 
 /** What a failed OneBill call most likely means, so the model can act without a second round trip. */
 function hintFor(err: OneBillError): string | undefined {

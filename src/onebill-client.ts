@@ -80,7 +80,19 @@ export async function readAllPages(
   };
 }
 
-/** The fields of one order element this client will send. Anything else is dropped, never forwarded. */
+/** OneBill answers a path the API token does not reach with its web login page, as HTTP 200. */
+function isWebPage(body: unknown): boolean {
+  if (typeof body !== 'string') return false;
+  let rest = body.trimStart();
+  // Leading comments are skipped one at a time: a single regex over them can backtrack exponentially.
+  while (rest.startsWith('<!--')) {
+    const end = rest.indexOf('-->');
+    if (end < 0) return false;
+    rest = rest.slice(end + 3).trimStart();
+  }
+  return /^<(?:!doctype\s+html|html)[\s>]/i.test(rest);
+}
+
 /** The fields of one order element this client will send. Anything else is dropped, never forwarded. */
 const ORDER_ELEMENT_FIELDS = [
   'type',
@@ -117,9 +129,6 @@ function orderBody(accountNumber: string, elements: OrderElement[]): JsonValue {
     }),
   };
 }
-
-/** What OneBill's report parameters call "all": a URL-encoded `%`, sent literally as the page does. */
-const ALL = '%25';
 
 /** OneBill hashes passwords client-side; the wire never carries the plaintext. */
 export function hashPassword(plaintext: string): string {
@@ -404,7 +413,7 @@ export class OneBillClient {
     options: {
       query?: Record<string, string | number | boolean | undefined>;
       body?: unknown;
-      /** A POST that only reads (a report render), so a transient failure may be retried like a GET. */
+      /** A POST that only reads (an order validation), so a transient failure may be retried like a GET. */
       idempotent?: boolean;
     } = {},
   ): Promise<T> {
@@ -433,12 +442,17 @@ export class OneBillClient {
           data: options.body,
           headers: this.headers(),
         });
-        if (response.status >= 200 && response.status < 300) return response.data as T;
+        const ok = response.status >= 200 && response.status < 300;
+        // A web page is never data: it is kilobytes of markup that would read as an answer.
+        const webPage = isWebPage(response.data);
+        if (ok && !webPage) return response.data as T;
         failure = new OneBillError(
-          `OneBill ${method} ${path} failed with ${response.status}`,
+          ok
+            ? `OneBill ${method} ${path} answered with a web page, not data. The API token does not reach this path.`
+            : `OneBill ${method} ${path} failed with ${response.status}`,
           response.status,
           path,
-          response.data,
+          webPage ? undefined : response.data,
         );
         waitMs = retryAfterMs(response.headers);
       } catch (err) {
@@ -526,8 +540,8 @@ export class OneBillClient {
     });
   }
 
-  /** One invoice rendered as xml or pdf. */
-  getInvoice(invoiceNumber: string, contentType: 'xml' | 'pdf' = 'xml'): Promise<JsonValue> {
+  /** One invoice rendered as xml, pdf, or json (the same detail as xml, already parsed). */
+  getInvoice(invoiceNumber: string, contentType: 'xml' | 'pdf' | 'json' = 'xml'): Promise<JsonValue> {
     return this.request('GET', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}`, {
       query: { contentType },
     });
@@ -689,62 +703,11 @@ export class OneBillClient {
   }
 
   // -------------------------------------------------------------------------
-  // Reports
+  // Subscriptions
   // -------------------------------------------------------------------------
 
-  /**
-   * Run a OneBill report the way the web app does: the `ui-rest` gateway on the same host, with the
-   * same bearer and tenant header as `/rest/`. This is the only non-`/rest/` path the client
-   * reaches. It is always a report render: `isExportCall` is pinned false, so nothing is exported
-   * or emailed, and the report name travels as data, never as part of the path.
-   *
-   * Parameters are the page's own `report_*` names. `%` means "all" and must be sent as the literal
-   * `%25` the page sends, which is why the defaults below use it.
-   */
-  runReport(
-    reportName: string,
-    parameters: Record<string, string | number | boolean | null>,
-  ): Promise<JsonValue> {
-    return this.request('POST', '/ui-rest/GatewayService/report/displayReports', {
-      idempotent: true,
-      body: {
-        reportDTO: { reportName },
-        reportParameterDTOLst: Object.entries(parameters).map(([parameterName, parameterValue]) => ({
-          parameterName,
-          parameterValue,
-        })),
-        isTriggerProcedure: true,
-        isExportCall: false,
-        isOneView: true,
-      },
-    });
-  }
-
-  /**
-   * The Subscription Report for one account: every subscription with ProductCode, ProductName,
-   * PricePlanCode (the USOC), PricePlanName, plan type, quantity, status, cost and recurring price.
-   * `status`, `partner`, `sellerType` and `accountSubType` default to "all".
-   */
-  subscriptionReport(
-    accountNumber: string,
-    options: {
-      startCount?: number;
-      resultCount?: number;
-      status?: string;
-      includeCancelledProvisioning?: boolean;
-    } = {},
-  ): Promise<JsonValue> {
-    return this.runReport('Subscription Report', {
-      report_account_number: accountNumber,
-      report_subscription_status: options.status ?? ALL,
-      report_partner_filter: ALL,
-      report_seller_type: ALL,
-      report_partyRoleId: null,
-      report_startCount: options.startCount ?? 0,
-      report_resultCount: options.resultCount ?? 50,
-      report_accountSubType: ALL,
-      report_provisioningAttributesForCancelledPendingSubscriptions:
-        options.includeCancelledProvisioning ?? false,
-    });
+  /** Every subscription on an account, with its state, quantity and service attributes. No codes or prices. */
+  getSubscriptions(accountNumber: string): Promise<JsonValue> {
+    return this.request('GET', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}/subscriptions`);
   }
 }
