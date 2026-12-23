@@ -168,16 +168,32 @@ describe('server approval', () => {
 });
 
 describe('orders', () => {
-  const elements = [{ type: 'subscription', referenceId: 77, actionType: 'ADD', quantity: 2, orderState: 'Billed', billThisOrder: true }];
+  const elements = [{ type: 2, referenceId: 77, quantity: 2 }];
 
-  it('sends only known element fields, so an order-level flag cannot ride along', async () => {
+  it('sends a new line and nothing else in the body', async () => {
     const { client, seen } = scripted([{ status: 200, data: {} }]);
-    await client.validateOrder('2938', elements as never);
+    await client.validateOrder('2938', elements);
     expect(JSON.parse(seen[0].data as string)).toEqual({
       accountNumber: '2938',
-      orderElement: [{ type: 'subscription', referenceId: 77, actionType: 'ADD', quantity: 2 }],
+      orderElement: [{ type: 2, referenceId: 77, quantity: 2, actionType: 'New' }],
     });
     expect(seen[0].url).toBe('/rest/OrderService/v1/order/validate');
+  });
+
+  it('refuses a change, a cancel, an unknown field or a missing quantity before calling OneBill', async () => {
+    const { client, seen } = scripted([{ status: 200, data: {} }]);
+    const place = (element: Record<string, unknown>) =>
+      writeTool('create_order').handler(client, {
+        account_number: '2938', elements: [element], confirm: true, reason: 'customer asked to change seats',
+      } as never);
+
+    await expect(place({ referenceId: 77, quantity: 1, actionType: 'Cancel' })).rejects.toThrow(/Only actionType "New"/);
+    await expect(place({ referenceId: 77, quantity: 5, actionType: 'Changed' })).rejects.toThrow(/Only actionType "New"/);
+    await expect(place({ referenceId: 77, quantity: 1, subscriptionIdentifier: 'SUB1' })).rejects.toThrow(/subscriptionIdentifier/);
+    await expect(place({ referenceId: 77, quantity: 1, billThisOrder: true })).rejects.toThrow(/billThisOrder/);
+    await expect(place({ referenceId: 77, quantity: -1 })).rejects.toThrow(/quantity above zero/);
+    await expect(place({ quantity: 1 })).rejects.toThrow(/referenceId/);
+    expect(seen).toHaveLength(0);
   });
 
   it('create_order places nothing when validation refuses, and returns the refusals', async () => {
@@ -257,7 +273,7 @@ describe('retry', () => {
 
   it('retries an order validation, which is a POST that only reads', async () => {
     const { client, seen } = scripted([{ status: 503 }, { status: 200, data: {} }]);
-    await client.validateOrder('SR1707', [{ actionType: 'ADD', quantity: 1 }]);
+    await client.validateOrder('SR1707', [{ referenceId: 77, quantity: 1 }]);
     expect(seen).toHaveLength(2);
   });
 });

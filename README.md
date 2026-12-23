@@ -64,7 +64,7 @@ Read tools, always available:
 | `list_documents` | Invoices, statements, and the collections notices before a suspension |
 | `list_orders` | Orders for one account, or for all visible accounts with `all_accounts: true` |
 | `subscription_report` | Every subscription on an account with product code, price plan code (the USOC), quantity, status and recurring price, plus totals by plan, in one call |
-| `validate_order` | Dry-run a subscription change; OneBill checks its rules and saves nothing |
+| `validate_order` | Check an order for new subscription lines against OneBill's rules without placing it |
 | `account_summary` | Account, recent invoices, and documents in one call |
 | `find_user` | OneBill portal logins by username or role |
 | `call_onebill_api` | Any `/rest/` GET no named tool covers |
@@ -78,7 +78,7 @@ never retried, and an HTTP 200 whose `validationResponse` refuses is reported as
 | Tool | What it does |
 |---|---|
 | `post_payment` | Record a CASH or ECHECK payment against one account or one invoice. Card and direct debit are refused |
-| `create_order` | Add, change or cancel subscriptions. Runs `validate_order` first and places nothing if OneBill refuses |
+| `create_order` | Add new subscription lines. Runs `validate_order` first and places nothing if OneBill refuses. Quantity changes and cancellations are not supported |
 | `reprint_invoice` | Reprint an invoice, keeping its number. Can re-send the invoice email |
 | `regenerate_invoice` | Rebuild an invoice from current data, keeping its number and dates |
 | `generate_bill` | Bill an account now. Creates a real invoice |

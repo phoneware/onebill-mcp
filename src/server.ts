@@ -21,7 +21,7 @@ import type { JsonValue, OneBillSession } from './types.js';
 import { logger } from './utils/logger.js';
 
 export const SERVER_NAME = 'onebill';
-export const SERVER_VERSION = '0.2.1';
+export const SERVER_VERSION = '0.2.2';
 
 /** What a failed OneBill call most likely means, so the model can act without a second round trip. */
 function hintFor(err: OneBillError): string | undefined {
@@ -69,7 +69,7 @@ export const SERVER_INSTRUCTIONS = [
   'and collections is not balance-sensitive, so a one cent residual runs the full notice cycle to suspension.',
   'Use account_summary for "what is going on with this customer" rather than chaining calls.',
   'Tools that change data (payments, orders, bills, invoice reprints) need confirm: true and a reason, and the user may be asked to approve; show the user what will change first.',
-  'For a subscription change run validate_order, then create_order.',
+  'To add a subscription line run validate_order, then create_order. Quantity changes and cancellations are not available here.',
 ].join(' ');
 
 export interface CreateServerOptions {

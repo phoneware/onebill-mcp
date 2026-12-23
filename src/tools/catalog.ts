@@ -63,10 +63,39 @@ function requireElements(args: Record<string, JsonValue>): OrderElement[] {
 
 const ORDER_ELEMENT_SCHEMA = {
   type: 'array',
-  description:
-    'Order elements: {type, referenceId (the price plan ID, not its code), actionType, quantity, fulfilledDate, ' +
-    'term, termMode, shipAddId, overrideCharge[{chargeId, chargeType, amount}]}. Only these fields are sent.',
-  items: { type: 'object' },
+  description: 'The new subscription lines to add, one element per price plan. Any other field is refused.',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      type: { type: 'integer', description: '2 for a product, 1 for a bundle' },
+      referenceId: {
+        type: 'integer',
+        description: 'The price plan ID, not its code: pricePlanInfos[].id from /rest/ProductService/v1/products/{product_code}',
+      },
+      actionType: { type: 'string', enum: ['New'], description: 'Only New is supported' },
+      quantity: { type: 'number', description: 'How many to add, above zero' },
+      fulfilledDate: str('Fulfilment date. Optional'),
+      term: { type: 'integer', description: 'Term length. Optional' },
+      termMode: str('D, M or Y. Required with term'),
+      shipAddId: { type: 'integer', description: 'Shipping address ID from get_subscriber. Optional' },
+      overrideCharge: {
+        type: 'array',
+        description: 'Charge amounts to override for this line. Optional',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            chargeId: { type: 'integer' },
+            chargeType: { type: 'string' },
+            amount: { type: 'number' },
+          },
+          required: ['chargeId', 'chargeType', 'amount'],
+        },
+      },
+    },
+    required: ['referenceId', 'quantity'],
+  },
 };
 
 /** OneBill caps a page at 50 rows, so an all-pages read asks for exactly that. */
@@ -317,9 +346,9 @@ const READ_TOOLS: ToolDefinition[] = [
     name: 'validate_order',
     title: 'Check an order without placing it',
     description:
-      'Dry-run a subscription change (add, change quantity, cancel) for one account: OneBill checks the order ' +
-      'against its business rules and saves nothing. Returns ok true, or ok false with the refusals. Always run ' +
-      'this before create_order. Order-level flags cannot be passed, so this can never place an order.',
+      'Ask OneBill to check an order for new subscription lines on one account against its business rules, without ' +
+      'placing it. Returns ok true, or ok false with the refusals. Always run this before create_order. ' +
+      'Order-level flags cannot be passed, so this cannot place an order.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -440,11 +469,12 @@ const WRITE_TOOLS: ToolDefinition[] = [
   },
   {
     name: 'create_order',
-    title: 'Change an account’s subscriptions',
+    title: 'Add subscription lines to an account',
     description:
-      'Place an order that adds, changes or cancels subscriptions on one account. It runs validate_order first and ' +
-      'places nothing if OneBill refuses; the refusals come back instead. A real order can bill the customer, so ' +
-      'show the user the validated elements before calling.',
+      'Place an order that adds new subscription lines to one account. It cannot change the quantity of, or cancel, ' +
+      'an existing subscription; that has to be done in OneBill. It runs validate_order first and places nothing if ' +
+      'OneBill refuses; the refusals come back instead. A real order can bill the customer, so show the user the ' +
+      'validated elements before calling.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
