@@ -82,7 +82,15 @@ export async function readAllPages(
 
 /** OneBill answers a path the API token does not reach with its web login page, as HTTP 200. */
 function isWebPage(body: unknown): boolean {
-  return typeof body === 'string' && /^(?:\s|<!--[\s\S]*?-->)*<(?:!doctype\s+html|html)[\s>]/i.test(body);
+  if (typeof body !== 'string') return false;
+  let rest = body.trimStart();
+  // Leading comments are skipped one at a time: a single regex over them can backtrack exponentially.
+  while (rest.startsWith('<!--')) {
+    const end = rest.indexOf('-->');
+    if (end < 0) return false;
+    rest = rest.slice(end + 3).trimStart();
+  }
+  return /^<(?:!doctype\s+html|html)[\s>]/i.test(rest);
 }
 
 /** The fields of one order element this client will send. Anything else is dropped, never forwarded. */

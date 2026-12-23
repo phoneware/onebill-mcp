@@ -247,6 +247,13 @@ describe('a web page where data was expected', () => {
     expect(seen).toHaveLength(1);
   });
 
+  it('answers quickly on a body made of repeated comment markers', async () => {
+    const body = `<!--${'--><!--'.repeat(40)}`;
+    const { adapter } = stub(200, body);
+    const client = new OneBillClient({ ...CONFIG, adapter, session });
+    await expect(client.request('GET', '/rest/x')).resolves.toBe(body);
+  });
+
   it('still returns invoice XML, which is data', async () => {
     const xml = '<?xml version="1.0"?><invoice><invoiceNumber>INV-1</invoiceNumber></invoice>';
     const { adapter } = stub(200, xml);
