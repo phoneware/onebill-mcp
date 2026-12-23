@@ -168,14 +168,17 @@ describe('server approval', () => {
 });
 
 describe('orders', () => {
-  const elements = [{ type: 2, referenceId: 77, quantity: 2 }];
+  const fulfilledDate = '2026-12-23T00:00:00-07:00';
+  const elements = [{ type: 2, referenceId: 77, quantity: 2, fulfilledDate }];
 
-  it('sends a new line and nothing else in the body', async () => {
+  it('sends a placed, not yet invoiced order with only the new line', async () => {
     const { client, seen } = scripted([{ status: 200, data: {} }]);
     await client.validateOrder('2938', elements);
     expect(JSON.parse(seen[0].data as string)).toEqual({
       accountNumber: '2938',
-      orderElement: [{ type: 2, referenceId: 77, quantity: 2, actionType: 'New' }],
+      orderState: 1005,
+      billThisOrder: false,
+      orderElement: [{ type: 2, referenceId: 77, quantity: 2, fulfilledDate, actionType: 'New' }],
     });
     expect(seen[0].url).toBe('/rest/OrderService/v1/order/validate');
   });
@@ -193,6 +196,7 @@ describe('orders', () => {
     await expect(place({ referenceId: 77, quantity: 1, billThisOrder: true })).rejects.toThrow(/billThisOrder/);
     await expect(place({ referenceId: 77, quantity: -1 })).rejects.toThrow(/quantity above zero/);
     await expect(place({ quantity: 1 })).rejects.toThrow(/referenceId/);
+    await expect(place({ referenceId: 77, quantity: 1 })).rejects.toThrow(/fulfilledDate/);
     expect(seen).toHaveLength(0);
   });
 
@@ -229,6 +233,11 @@ describe('in-band refusals', () => {
     const refusal = { validationResponse: { successful: false, validationErrorInfo: [{ code: 'P1', message: 'Invoice already paid' }] } };
     const { client } = scripted([{ status: 200, data: refusal }]);
     await expect(client.postPayment({ method: 'CASH', amount: 5, invoiceNumber: 'IN-1' })).rejects.toThrow(/Invoice already paid/);
+  });
+
+  it('treats a write answered with any status but OK as a refusal', async () => {
+    const { client } = scripted([{ status: 200, data: { status: 'FAILED' } }]);
+    await expect(client.postPayment({ method: 'CASH', amount: 5, invoiceNumber: 'IN-1' })).rejects.toThrow(/status FAILED/);
   });
 
   it('reads a clean body as no refusals', () => {
@@ -273,7 +282,7 @@ describe('retry', () => {
 
   it('retries an order validation, which is a POST that only reads', async () => {
     const { client, seen } = scripted([{ status: 503 }, { status: 200, data: {} }]);
-    await client.validateOrder('SR1707', [{ referenceId: 77, quantity: 1 }]);
+    await client.validateOrder('SR1707', [{ referenceId: 77, quantity: 1, fulfilledDate: '2026-12-23T00:00:00-07:00' }]);
     expect(seen).toHaveLength(2);
   });
 });
