@@ -2,7 +2,7 @@
  * MCP server wiring: list tools, dispatch calls, translate failures.
  *
  * Uses the low-level Server rather than the convenience wrapper so the tool
- * list can be built per-session (writes on or off) and so upstream errors keep
+ * list is built per-session and upstream errors keep
  * their OneBill detail instead of collapsing into a generic transport error.
  */
 
@@ -15,7 +15,6 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import type { OneBillClient } from './onebill-client.js';
 import { getToolCatalog, type ToolDefinition } from './tools/catalog.js';
-import { assertWriteIntent, withoutGuardFields } from './tools/guard.js';
 import { OneBillError } from './types.js';
 import type { JsonValue, OneBillSession } from './types.js';
 import { logger } from './utils/logger.js';
@@ -37,30 +36,6 @@ function hintFor(err: OneBillError): string | undefined {
   return undefined;
 }
 
-/**
- * Ask the signed-in user to approve one write. Clients without elicitation fall back to the
- * confirm and reason arguments alone. A client that supports elicitation but fails or declines
- * the prompt is a refusal: a write never proceeds on an error.
- */
-async function userApproves(server: Server, tool: ToolDefinition, args: Record<string, JsonValue>, reason: string): Promise<boolean> {
-  if (!server.getClientCapabilities()?.elicitation) return true;
-  try {
-    const result = await server.elicitInput({
-      message:
-        `Approve "${tool.title}" in OneBill?\n\n${JSON.stringify(withoutGuardFields(args), null, 2)}\n\nReason: ${reason}`,
-      requestedSchema: {
-        type: 'object',
-        properties: { approve: { type: 'boolean', title: 'Approve this change', default: false } },
-        required: ['approve'],
-      },
-    });
-    return result.action === 'accept' && result.content?.approve === true;
-  } catch (err) {
-    logger.warn('Write approval prompt failed; refusing the write', { tool: tool.name, error: String(err) });
-    return false;
-  }
-}
-
 export const SERVER_INSTRUCTIONS = [
   'OneBill is the billing platform behind Phoneware invoicing, collections, and suspension.',
   'These tools read billing accounts (subscribers), invoices, documents, and orders.',
@@ -68,8 +43,8 @@ export const SERVER_INSTRUCTIONS = [
   'Two facts that explain most billing disputes: payments apply to the oldest outstanding invoice regardless of customer intent,',
   'and collections is not balance-sensitive, so a one cent residual runs the full notice cycle to suspension.',
   'Use account_summary for "what is going on with this customer" rather than chaining calls.',
-  'Tools that change data (payments, orders, bills, invoice reprints) need confirm: true and a reason, and the user may be asked to approve; show the user what will change first.',
-  'To add a subscription line run validate_order, then create_order. Quantity changes and cancellations are not available here.',
+  'Billing changes are not available through this connector. Use validate_order to check new subscription lines without placing an order.',
+  'Enter new subscription lines as orders in Omni.',
 ].join(' ');
 
 export interface CreateServerOptions {
@@ -125,15 +100,6 @@ export function createServer(
     };
 
     try {
-      if (!tool.readOnly) {
-        const reason = assertWriteIntent(args);
-        if (!(await userApproves(server, tool, args, reason))) {
-          return {
-            isError: true,
-            content: [{ type: 'text' as const, text: 'The user did not approve this change, so nothing was sent to OneBill.' }],
-          };
-        }
-      }
       let result: unknown;
       try {
         result = await executeCall();

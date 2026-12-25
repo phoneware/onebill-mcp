@@ -19,7 +19,6 @@ import { createServer, SERVER_NAME, SERVER_VERSION } from './server.js';
 import { OneBillAuthProvider } from './auth/onebill-auth-provider.js';
 import { createStores } from './auth/stores.js';
 import { readBaseUrl, readRefreshIdleTtlMs, readSessionSecret, readTenantConfig } from './config.js';
-import { writesEnabled } from './tools/catalog.js';
 import { logger } from './utils/logger.js';
 import { UpstreamUnavailableError } from './auth/kit/errors.js';
 import type { OneBillSession } from './types.js';
@@ -55,7 +54,7 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
       server: SERVER_NAME,
       version: SERVER_VERSION,
       host: config.host,
-      writes: writesEnabled(env),
+      writes: false,
     });
   });
 

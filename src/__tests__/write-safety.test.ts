@@ -1,13 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import { OneBillClient, readAllPages, inBandRefusals, rowsOf } from '../onebill-client.js';
-import { createServer } from '../server.js';
 import { getToolCatalog } from '../tools/catalog.js';
 
 const CONFIG = { host: 'https://phoneware.mycloudbill.com', clientId: 'c', clientSecret: 's', tenantId: 'phoneware' };
 const SESSION = { accessToken: 'ob-token', username: 'csr.user' };
-const WRITES = { ONEBILL_ENABLE_WRITES: 'true' } as NodeJS.ProcessEnv;
 
 type Reply = { status: number; data?: unknown; headers?: Record<string, string> };
 
@@ -25,148 +22,6 @@ function scripted(replies: Reply[]) {
   return { client, seen, sleeps };
 }
 
-function writeTool(name: string) {
-  const tool = getToolCatalog(WRITES).find((t) => t.name === name);
-  if (!tool) throw new Error(`no such tool: ${name}`);
-  return tool;
-}
-
-describe('write guard', () => {
-  it('gives every write tool required confirm and reason arguments', () => {
-    const writes = getToolCatalog(WRITES).filter((t) => !t.readOnly);
-    expect(writes.map((t) => t.name)).toEqual(
-      expect.arrayContaining(['post_payment', 'create_order', 'generate_bill', 'reprint_invoice', 'regenerate_invoice']),
-    );
-    for (const tool of writes) {
-      expect(tool.inputSchema.required, tool.name).toEqual(expect.arrayContaining(['confirm', 'reason']));
-    }
-  });
-
-  it('never calls OneBill without confirm: true', async () => {
-    const { client, seen } = scripted([{ status: 200 }]);
-    await expect(
-      writeTool('post_payment').handler(client, { method: 'CASH', amount: 10, account_number: '2938', reason: 'check 1042 received' }),
-    ).rejects.toThrow(/confirm/);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('never calls OneBill without a real reason', async () => {
-    const { client, seen } = scripted([{ status: 200 }]);
-    await expect(
-      writeTool('post_payment').handler(client, { method: 'CASH', amount: 10, account_number: '2938', confirm: true, reason: 'ok' }),
-    ).rejects.toThrow(/reason/);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('strips its own fields before the request, so they never reach OneBill', async () => {
-    const { client, seen } = scripted([{ status: 200, data: {} }]);
-    await writeTool('post_payment').handler(client, {
-      method: 'ECHECK',
-      amount: 125.5,
-      invoice_number: 'IN-1',
-      reference_number: '1042',
-      confirm: true,
-      reason: 'check 1042 received',
-    });
-    expect(seen[0].method).toBe('POST');
-    expect(seen[0].url).toBe('/rest/PaymentService/v1/payment');
-    expect(JSON.parse(seen[0].data as string)).toEqual({
-      paymentMethod: 'ECHECK',
-      paymentAmount: 125.5,
-      invoiceNumber: 'IN-1',
-      referenceNumber: '1042',
-    });
-  });
-});
-
-describe('post_payment arguments', () => {
-  const base = { confirm: true, reason: 'check 1042 received' };
-  it('refuses card and direct-debit methods', async () => {
-    const { client, seen } = scripted([{ status: 200 }]);
-    await expect(writeTool('post_payment').handler(client, { ...base, method: 'CC', amount: 5, account_number: '2938' })).rejects.toThrow(/CASH or ECHECK/);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('requires exactly one of account and invoice, and a positive amount', async () => {
-    const { client, seen } = scripted([{ status: 200 }]);
-    const pay = (args: Record<string, unknown>) => writeTool('post_payment').handler(client, { ...base, method: 'CASH', ...args } as never);
-    await expect(pay({ amount: 5 })).rejects.toThrow(/exactly one/);
-    await expect(pay({ amount: 5, account_number: '2938', invoice_number: 'IN-1' })).rejects.toThrow(/exactly one/);
-    await expect(pay({ amount: 0, account_number: '2938' })).rejects.toThrow(/positive/);
-    await expect(pay({ amount: -3, account_number: '2938' })).rejects.toThrow(/positive/);
-    expect(seen).toHaveLength(0);
-  });
-});
-
-describe('server approval', () => {
-  const call = (server: Server, name: string, args: Record<string, unknown>) => {
-    const handlers = (server as unknown as { _requestHandlers: Map<string, (req: unknown) => Promise<{ isError?: boolean; content: Array<{ text: string }> }>> })._requestHandlers;
-    return handlers.get('tools/call')!({ method: 'tools/call', params: { name, arguments: args } });
-  };
-  const payment = { method: 'CASH', amount: 10, account_number: '2938', confirm: true, reason: 'cash received at the counter' };
-
-  it('asks the user when the client supports elicitation, and sends nothing if they decline', async () => {
-    const { client, seen } = scripted([{ status: 200 }]);
-    const server = createServer(client, { env: WRITES });
-    vi.spyOn(server, 'getClientCapabilities').mockReturnValue({ elicitation: {} });
-    const elicit = vi.spyOn(server, 'elicitInput').mockResolvedValue({ action: 'decline' });
-
-    const result = await call(server, 'post_payment', payment);
-
-    expect(elicit).toHaveBeenCalledOnce();
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toMatch(/did not approve/);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('proceeds once the user approves', async () => {
-    const { client, seen } = scripted([{ status: 200, data: { ok: true } }]);
-    const server = createServer(client, { env: WRITES });
-    vi.spyOn(server, 'getClientCapabilities').mockReturnValue({ elicitation: {} });
-    vi.spyOn(server, 'elicitInput').mockResolvedValue({ action: 'accept', content: { approve: true } });
-
-    const result = await call(server, 'post_payment', payment);
-
-    expect(result.isError).toBeUndefined();
-    expect(seen).toHaveLength(1);
-  });
-
-  it('refuses the write when the approval prompt itself fails', async () => {
-    const { client, seen } = scripted([{ status: 200 }]);
-    const server = createServer(client, { env: WRITES });
-    vi.spyOn(server, 'getClientCapabilities').mockReturnValue({ elicitation: {} });
-    vi.spyOn(server, 'elicitInput').mockRejectedValue(new Error('client went away'));
-
-    const result = await call(server, 'post_payment', payment);
-
-    expect(result.isError).toBe(true);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('falls back to confirm and reason for clients without elicitation, and still demands them', async () => {
-    const { client, seen } = scripted([{ status: 200, data: {} }]);
-    const server = createServer(client, { env: WRITES });
-    vi.spyOn(server, 'getClientCapabilities').mockReturnValue({});
-
-    const refused = await call(server, 'post_payment', { ...payment, confirm: false });
-    expect(refused.isError).toBe(true);
-    expect(seen).toHaveLength(0);
-
-    const ok = await call(server, 'post_payment', payment);
-    expect(ok.isError).toBeUndefined();
-    expect(seen).toHaveLength(1);
-  });
-
-  it('never prompts for a read', async () => {
-    const { client } = scripted([{ status: 200, data: { subscriber: [] } }]);
-    const server = createServer(client, { env: WRITES });
-    vi.spyOn(server, 'getClientCapabilities').mockReturnValue({ elicitation: {} });
-    const elicit = vi.spyOn(server, 'elicitInput');
-    await call(server, 'get_subscriber', { account_number: '2938' });
-    expect(elicit).not.toHaveBeenCalled();
-  });
-});
-
 describe('orders', () => {
   const fulfilledDate = '2026-12-23T00:00:00-07:00';
   const elements = [{ type: 2, referenceId: 77, quantity: 2, fulfilledDate }];
@@ -181,42 +36,6 @@ describe('orders', () => {
       orderElement: [{ type: 2, referenceId: 77, quantity: 2, fulfilledDate, actionType: 'New' }],
     });
     expect(seen[0].url).toBe('/rest/OrderService/v1/order/validate');
-  });
-
-  it('refuses a change, a cancel, an unknown field or a missing quantity before calling OneBill', async () => {
-    const { client, seen } = scripted([{ status: 200, data: {} }]);
-    const place = (element: Record<string, unknown>) =>
-      writeTool('create_order').handler(client, {
-        account_number: '2938', elements: [element], confirm: true, reason: 'customer asked to change seats',
-      } as never);
-
-    await expect(place({ referenceId: 77, quantity: 1, actionType: 'Cancel' })).rejects.toThrow(/Only actionType "New"/);
-    await expect(place({ referenceId: 77, quantity: 5, actionType: 'Changed' })).rejects.toThrow(/Only actionType "New"/);
-    await expect(place({ referenceId: 77, quantity: 1, subscriptionIdentifier: 'SUB1' })).rejects.toThrow(/subscriptionIdentifier/);
-    await expect(place({ referenceId: 77, quantity: 1, billThisOrder: true })).rejects.toThrow(/billThisOrder/);
-    await expect(place({ referenceId: 77, quantity: -1 })).rejects.toThrow(/quantity above zero/);
-    await expect(place({ quantity: 1 })).rejects.toThrow(/referenceId/);
-    await expect(place({ referenceId: 77, quantity: 1 })).rejects.toThrow(/fulfilledDate/);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('create_order places nothing when validation refuses, and returns the refusals', async () => {
-    const refusal = { validationResponse: { successful: false, validationErrorInfo: [{ code: '10ORD3113', message: 'Price below floor' }] } };
-    const { client, seen } = scripted([{ status: 200, data: refusal }]);
-    const result = await writeTool('create_order').handler(client, {
-      account_number: '2938', elements, confirm: true, reason: 'customer asked for two more seats',
-    });
-    expect(result).toEqual({ placed: false, problems: ['10ORD3113 Price below floor'] });
-    expect(seen.map((s) => s.url)).toEqual(['/rest/OrderService/v1/order/validate']);
-  });
-
-  it('create_order validates, then places the order', async () => {
-    const { client, seen } = scripted([{ status: 200, data: { validationResponse: { successful: true } } }, { status: 200, data: { orderNumber: 'ORD-1' } }]);
-    const result = await writeTool('create_order').handler(client, {
-      account_number: '2938', elements, confirm: true, reason: 'customer asked for two more seats',
-    });
-    expect(result).toMatchObject({ placed: true, response: { orderNumber: 'ORD-1' } });
-    expect(seen.map((s) => s.url)).toEqual(['/rest/OrderService/v1/order/validate', '/rest/OrderService/v1/order']);
   });
 
   it('validate_order is a read and reports refusals instead of throwing', async () => {

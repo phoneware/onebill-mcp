@@ -7,15 +7,12 @@
  * cost one tool call where possible, which is why `account_summary` exists at
  * all: subscriber, invoices, and documents in a single answer.
  *
- * Writes are separated deliberately. Reprinting an invoice can email a
- * customer and generating a bill creates a real, collectable document, so both
- * sit behind ONEBILL_ENABLE_WRITES and are annotated destructive.
+ * Billing mutations are not exposed by this connector.
  */
 
 import { inBandRefusals, readAllPages, type OneBillClient, type OrderElement } from '../onebill-client.js';
 import type { JsonValue } from '../types.js';
 import { subscriptionReport } from '../subscription-report.js';
-import { guardWriteTool } from './guard.js';
 
 export interface ToolDefinition {
   name: string;
@@ -349,7 +346,7 @@ const READ_TOOLS: ToolDefinition[] = [
     title: 'Check an order without placing it',
     description:
       'Ask OneBill to check an order for new subscription lines on one account against its business rules, without ' +
-      'placing it. Returns ok true, or ok false with the refusals. Always run this before create_order. ' +
+      'placing it. Returns ok true, or ok false with the refusals. ' +
       'It calls OneBill’s validate endpoint, which saves nothing.',
     inputSchema: {
       type: 'object',
@@ -398,132 +395,9 @@ const READ_TOOLS: ToolDefinition[] = [
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Write tools — registered only when ONEBILL_ENABLE_WRITES is truthy
-// ---------------------------------------------------------------------------
-
-const WRITE_TOOLS: ToolDefinition[] = [
-  {
-    name: 'reprint_invoice',
-    title: 'Reprint an invoice',
-    description:
-      'Reprint an existing invoice, keeping its number. Depending on tenant configuration this can re-send the ' +
-      'invoice email to the customer, so treat it as a customer-visible action, not a read.',
-    inputSchema: {
-      type: 'object',
-      properties: { invoice_number: str('Invoice number to reprint') },
-      required: ['invoice_number'],
-    },
-    readOnly: false,
-    handler: async (client, args) => client.modifyInvoice(requireString(args, 'invoice_number'), 'reprint'),
-  },
-  {
-    name: 'regenerate_invoice',
-    title: 'Regenerate an invoice',
-    description:
-      'Rebuild an invoice from current data, retaining its number and dates. Use when a bill was produced from ' +
-      'wrong inputs and the customer needs a corrected document with the same identity.',
-    inputSchema: {
-      type: 'object',
-      properties: { invoice_number: str('Invoice number to regenerate') },
-      required: ['invoice_number'],
-    },
-    readOnly: false,
-    handler: async (client, args) => client.modifyInvoice(requireString(args, 'invoice_number'), 'regenerate'),
-  },
-  {
-    name: 'post_payment',
-    title: 'Record a payment',
-    description:
-      'Record a payment received outside OneBill (a check or cash), for one account or one invoice, never both. ' +
-      'An account-level payment is applied to the oldest open invoice regardless of what the customer intended, so ' +
-      'prefer invoice_number when the customer named an invoice. Card and direct-debit charges are not supported here.',
-    inputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        method: str('CASH or ECHECK'),
-        amount: { type: 'number', description: 'Payment amount in dollars, greater than zero' },
-        account_number: str('Account-level payment: the account number. Omit when paying one invoice.'),
-        invoice_number: str('Invoice-level payment: the invoice number. Omit when paying at account level.'),
-        payment_date: str('Date the payment was made, as OneBill expects (YYYY-MM-DD). Optional'),
-        description: str('Free-text description. Optional'),
-        reference_number: str('Check number, wire or ACH reference. Optional'),
-      },
-      required: ['method', 'amount'],
-    },
-    readOnly: false,
-    handler: async (client, args) => {
-      const method = requireString(args, 'method').toUpperCase();
-      if (method !== 'CASH' && method !== 'ECHECK') throw new Error('"method" must be CASH or ECHECK');
-      const optional = (key: string) =>
-        typeof args[key] === 'string' && (args[key] as string).trim() !== '' ? (args[key] as string).trim() : undefined;
-      return client.postPayment({
-        method,
-        amount: Number(args.amount),
-        accountNumber: optional('account_number'),
-        invoiceNumber: optional('invoice_number'),
-        date: optional('payment_date'),
-        description: optional('description'),
-        referenceNumber: optional('reference_number'),
-      });
-    },
-  },
-  {
-    name: 'create_order',
-    title: 'Add subscription lines to an account',
-    description:
-      'Place an order that adds new subscription lines to one account. It is not invoiced on the spot: it lands on ' +
-      'the next bill. It cannot change the quantity of, or cancel, ' +
-      'an existing subscription; that has to be done in OneBill. It runs validate_order first and places nothing if ' +
-      'OneBill refuses; the refusals come back instead. A real order can bill the customer, so show the user the ' +
-      'validated elements before calling.',
-    inputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      properties: { account_number: str('Account number, e.g. 2938'), elements: ORDER_ELEMENT_SCHEMA },
-      required: ['account_number', 'elements'],
-    },
-    readOnly: false,
-    handler: async (client, args) => {
-      const account = requireString(args, 'account_number');
-      const elements = requireElements(args);
-      const problems = inBandRefusals(await client.validateOrder(account, elements));
-      if (problems.length > 0) return { placed: false, problems };
-      return { placed: true, response: await client.createOrder(account, elements) };
-    },
-  },
-  {
-    name: 'generate_bill',
-    title: 'Generate a bill',
-    description:
-      'Bill an account now, creating a real invoice the customer will owe. Off-cycle billing only; the monthly ' +
-      'run happens on its own. Confirm the account and the intent before calling this.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        account_number: str('Account number to bill'),
-        bill_immediately: { type: 'boolean', description: 'Default true', default: true },
-      },
-      required: ['account_number'],
-    },
-    readOnly: false,
-    handler: async (client, args) =>
-      client.generateBill(requireString(args, 'account_number'), {
-        billImmediately: args.bill_immediately !== false,
-      }),
-  },
-];
-
-/** True when write tools should be exposed at all. */
-export function writesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const value = (env.ONEBILL_ENABLE_WRITES ?? '').toLowerCase();
-  return value === '1' || value === 'true' || value === 'yes';
+/** The tool set for this deployment. Legacy write configuration has no effect. */
+export function getToolCatalog(_env: NodeJS.ProcessEnv = process.env): ToolDefinition[] {
+  return [...READ_TOOLS];
 }
 
-/** The tool set for this deployment. */
-export function getToolCatalog(env: NodeJS.ProcessEnv = process.env): ToolDefinition[] {
-  return writesEnabled(env) ? [...READ_TOOLS, ...WRITE_TOOLS.map(guardWriteTool)] : [...READ_TOOLS];
-}
-
-export { READ_TOOLS, WRITE_TOOLS };
+export { READ_TOOLS };

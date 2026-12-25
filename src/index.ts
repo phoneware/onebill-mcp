@@ -11,7 +11,6 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { OneBillClient } from './onebill-client.js';
 import { createServer } from './server.js';
 import { readTenantConfig } from './config.js';
-import { writesEnabled } from './tools/catalog.js';
 import { logger } from './utils/logger.js';
 
 async function main(): Promise<void> {
@@ -33,7 +32,7 @@ async function main(): Promise<void> {
   await server.connect(new StdioServerTransport());
   logger.info('OneBill MCP server ready on stdio', {
     host: config.host,
-    writes: writesEnabled(),
+    writes: false,
   });
 }
 
