@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getToolCatalog, writesEnabled, READ_TOOLS, WRITE_TOOLS } from '../tools/catalog.js';
+import { getToolCatalog, READ_TOOLS } from '../tools/catalog.js';
 import type { OneBillClient } from '../onebill-client.js';
 
 function tool(name: string) {
-  const found = [...READ_TOOLS, ...WRITE_TOOLS].find((t) => t.name === name);
+  const found = READ_TOOLS.find((t) => t.name === name);
   if (!found) throw new Error(`no such tool: ${name}`);
   return found;
 }
@@ -26,30 +26,17 @@ function fakeClient(overrides: Partial<Record<keyof OneBillClient, unknown>> = {
   } as unknown as OneBillClient;
 }
 
-describe('write gating', () => {
-  it('hides write tools unless the deployment opts in', () => {
-    const names = getToolCatalog({} as NodeJS.ProcessEnv).map((t) => t.name);
-    expect(names).not.toContain('generate_bill');
-    expect(names).not.toContain('reprint_invoice');
-    expect(names).toContain('list_invoices');
-  });
-
-  it('exposes them when ONEBILL_ENABLE_WRITES is set', () => {
-    const names = getToolCatalog({ ONEBILL_ENABLE_WRITES: 'true' } as NodeJS.ProcessEnv).map((t) => t.name);
-    expect(names).toContain('generate_bill');
-    expect(names).toContain('regenerate_invoice');
-  });
-
-  it('accepts only affirmative values', () => {
-    expect(writesEnabled({ ONEBILL_ENABLE_WRITES: 'false' } as NodeJS.ProcessEnv)).toBe(false);
-    expect(writesEnabled({ ONEBILL_ENABLE_WRITES: '0' } as NodeJS.ProcessEnv)).toBe(false);
-    expect(writesEnabled({} as NodeJS.ProcessEnv)).toBe(false);
-    expect(writesEnabled({ ONEBILL_ENABLE_WRITES: 'YES' } as NodeJS.ProcessEnv)).toBe(true);
-  });
-
-  it('marks every write tool as not read-only', () => {
-    expect(WRITE_TOOLS.every((t) => t.readOnly === false)).toBe(true);
-    expect(READ_TOOLS.every((t) => t.readOnly === true)).toBe(true);
+describe('read-only catalog', () => {
+  it('never exposes billing mutations, even with legacy write configuration', () => {
+    for (const env of [{}, { ONEBILL_ENABLE_WRITES: 'true' }]) {
+      const tools = getToolCatalog(env as NodeJS.ProcessEnv);
+      const names = tools.map((item) => item.name);
+      for (const name of ['post_payment', 'create_order', 'generate_bill', 'reprint_invoice', 'regenerate_invoice']) {
+        expect(names).not.toContain(name);
+      }
+      expect(names).toEqual(expect.arrayContaining(['list_invoices', 'validate_order', 'subscription_report', 'call_onebill_api']));
+      expect(tools.every((item) => item.readOnly)).toBe(true);
+    }
   });
 });
 
@@ -125,14 +112,14 @@ describe('account_summary', () => {
 
 describe('catalog shape', () => {
   it('gives every tool a description long enough to route on', () => {
-    for (const t of [...READ_TOOLS, ...WRITE_TOOLS]) {
+    for (const t of READ_TOOLS) {
       expect(t.description.length, `${t.name} description`).toBeGreaterThan(40);
       expect(t.inputSchema.type).toBe('object');
     }
   });
 
   it('has unique tool names', () => {
-    const names = [...READ_TOOLS, ...WRITE_TOOLS].map((t) => t.name);
+    const names = READ_TOOLS.map((t) => t.name);
     expect(new Set(names).size).toBe(names.length);
   });
 });

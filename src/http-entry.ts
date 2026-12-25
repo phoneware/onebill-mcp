@@ -2,7 +2,6 @@
 /** Cloud Run entry point. */
 
 import { createApp } from './http-server.js';
-import { writesEnabled } from './tools/catalog.js';
 import { logger } from './utils/logger.js';
 
 const port = Number(process.env.PORT ?? 8080);
@@ -14,7 +13,7 @@ createApp()
         port,
         baseUrl: baseUrl.href,
         onebillHost: config.host,
-        writes: writesEnabled(),
+        writes: false,
       });
     });
   })

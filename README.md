@@ -69,25 +69,8 @@ Read tools, always available:
 | `find_user` | OneBill portal logins by username or role |
 | `call_onebill_api` | Any `/rest/` GET no named tool covers |
 
-Write tools, on when `ONEBILL_ENABLE_WRITES=true` (it is, in production). Each one requires
-`confirm: true` and a `reason`, asks the signed-in user to approve the exact call where the client
-supports MCP elicitation (a failed or declined prompt sends nothing), runs as that user so OneBill's
-own roles apply, and writes an audit log line with the user, tool, arguments and reason. A write is
-never retried, and an HTTP 200 whose `validationResponse` refuses is reported as an error.
-
-| Tool | What it does |
-|---|---|
-| `post_payment` | Record a CASH or ECHECK payment against one account or one invoice. Card and direct debit are refused |
-| `create_order` | Add new subscription lines. Runs `validate_order` first and places nothing if OneBill refuses. Quantity changes and cancellations are not supported |
-| `reprint_invoice` | Reprint an invoice, keeping its number. Can re-send the invoice email |
-| `regenerate_invoice` | Rebuild an invoice from current data, keeping its number and dates |
-| `generate_bill` | Bill an account now. Creates a real invoice |
-
-Reads are retried twice on a 429, 502, 503, 504 or network failure; writes are not.
-
-Not built yet: credits and adjustments (the published API has no adjustment endpoint to call) and
-account edits (OneBill replaces the whole subscriber record on a PUT, so an edit has to round-trip
-the entire record and has not been proven safe).
+Billing changes are not available through this connector. Enter new subscription lines as
+orders in Omni. `validate_order` checks an order without placing it.
 
 ## Development
 
