@@ -22,6 +22,17 @@ import { logger } from './utils/logger.js';
 export const SERVER_NAME = 'onebill';
 export const SERVER_VERSION = '0.2.3';
 
+// Subscriber payloads can occur in named tools, summaries, arbitrary REST reads,
+// and upstream error bodies. Filter at the common output boundary.
+function safeJson(value: unknown): string {
+  return JSON.stringify(value, (key, field) => {
+    const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (normalized === 'userdetail' || normalized === 'payinfo' ||
+        normalized === 'customerprofilerefkey' || normalized.includes('password')) return undefined;
+    return field;
+  }, 2);
+}
+
 /** What a failed OneBill call most likely means, so the model can act without a second round trip. */
 function hintFor(err: OneBillError): string | undefined {
   if (err.isAuthFailure) {
@@ -122,7 +133,7 @@ export function createServer(
       }
 
       return {
-        content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }],
+        content: [{ type: 'text' as const, text: safeJson(result) }],
       };
     } catch (err) {
       // A OneBill failure is information, not a crash: hand the model the
@@ -135,7 +146,7 @@ export function createServer(
           content: [
             {
               type: 'text' as const,
-              text: JSON.stringify(
+              text: safeJson(
                 {
                   error: err.message,
                   status: err.status,
@@ -143,8 +154,6 @@ export function createServer(
                   upstream: err.body ?? null,
                   hint: hintFor(err),
                 },
-                null,
-                2,
               ),
             },
           ],

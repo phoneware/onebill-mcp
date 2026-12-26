@@ -32,6 +32,42 @@ const page = (orders: Array<Record<string, unknown>>) => ({
   totalCount: orders.length, startCount: 0, endCount: Math.max(0, orders.length - 1), status: 'OK', order: orders,
 });
 
+describe('subscriber data over MCP', () => {
+  it('removes credentials and payment references from every subscriber tool', async () => {
+    const subscriber = {
+      accountNumber: 'A-1',
+      contact: [{ firstName: 'Jane', userDetail: { password: 'hash' } }],
+      payInfo: [{ token: 'payment' }],
+      customerProfileRefKey: 'profile',
+      nested: [{ PasswordHash: 'another-hash', customer_profile_ref_key: 'another-profile' }],
+    };
+    const { client } = await harness(() => subscriber);
+    for (const [name, args] of [
+      ['get_subscriber', { account_number: 'A-1' }],
+      ['find_subscriber', { query: 'A-1' }],
+      ['account_summary', { account_number: 'A-1' }],
+      ['call_onebill_api', { path: '/rest/SubscriberService/v1/subscribers/A-1' }],
+    ] as const) {
+      const result = await client.callTool({ name, arguments: args });
+      const text = JSON.stringify(result);
+      expect(result.isError, name).not.toBe(true);
+      expect(text, name).toContain('Jane');
+      for (const secret of ['hash', 'payment', 'profile', 'userDetail', 'payInfo']) {
+        expect(text, name).not.toContain(secret);
+      }
+    }
+  });
+
+  it('refuses an unstructured subscriber response rather than returning its contents', async () => {
+    const { client } = await harness(() => '<subscriber><password>hash</password></subscriber>');
+    const result = await client.callTool({
+      name: 'call_onebill_api', arguments: { path: '/rest/SubscriberService/v1/subscribers/A-1' },
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('hash');
+  });
+});
+
 describe('list_orders account scope over MCP', () => {
   it('sends OneBill search fields and returns the requested account page', async () => {
     const { client, requests } = await harness((url) => {
