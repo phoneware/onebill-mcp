@@ -480,6 +480,12 @@ export class OneBillClient {
         const ok = response.status >= 200 && response.status < 300;
         // A web page is never data: it is kilobytes of markup that would read as an answer.
         const webPage = isWebPage(response.data);
+        // A subscriber response must be structured so the MCP output filter can
+        // remove credentials. Never pass an opaque subscriber body through.
+        const subscriberPath = /subscribers?/i.test(decodeURIComponent(path));
+        if (ok && !webPage && subscriberPath && typeof response.data === 'string') {
+          throw new OneBillError('OneBill returned an unstructured subscriber response', response.status, path);
+        }
         if (ok && !webPage) return response.data as T;
         failure = new OneBillError(
           ok
@@ -487,7 +493,7 @@ export class OneBillClient {
             : `OneBill ${method} ${path} failed with ${response.status}`,
           response.status,
           path,
-          webPage ? undefined : response.data,
+          webPage || (subscriberPath && typeof response.data === 'string') ? undefined : response.data,
         );
         waitMs = retryAfterMs(response.headers);
       } catch (err) {
