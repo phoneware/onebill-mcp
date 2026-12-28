@@ -96,10 +96,10 @@ describe('call_onebill_api', () => {
     });
   });
 
-  it('ignores a non-object query instead of failing the call', async () => {
+  it('rejects a non-object query rather than silently dropping it', async () => {
     const client = fakeClient();
-    await tool('call_onebill_api').handler(client, { path: '/rest/x', query: 'nope' });
-    expect(client.request).toHaveBeenCalledWith('GET', '/rest/x', { query: undefined });
+    await expect(tool('call_onebill_api').handler(client, { path: '/rest/x', query: 'nope' })).rejects.toThrow(/query/);
+    expect(client.request).not.toHaveBeenCalled();
   });
 });
 
