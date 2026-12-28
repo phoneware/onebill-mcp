@@ -22,6 +22,9 @@ import { readBaseUrl, readRefreshIdleTtlMs, readSessionSecret, readTenantConfig 
 import { logger } from './utils/logger.js';
 import { UpstreamUnavailableError } from './auth/kit/errors.js';
 import type { OneBillSession } from './types.js';
+import { SealedCode } from './auth/sealed-code.js';
+import { createConfirmationService } from './api/confirmation.js';
+import { OPERATIONS } from './api/catalog.js';
 
 export async function createApp(env: NodeJS.ProcessEnv = process.env) {
   const config = readTenantConfig(env);
@@ -32,6 +35,7 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
   const refreshIdleTtlMs = readRefreshIdleTtlMs(env);
 
   const { tokens, clients, upstreamGrants, codes } = await createStores(env);
+  const confirmation = createConfirmationService({ sealed: new SealedCode(sessionSecret), codes });
   const authProvider = new OneBillAuthProvider({
     config,
     tokens,
@@ -54,7 +58,8 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
       server: SERVER_NAME,
       version: SERVER_VERSION,
       host: config.host,
-      writes: false,
+      writes: ['true', '1', 'yes'].includes((env.ONEBILL_ENABLE_WRITES ?? '').toLowerCase()),
+      operations: OPERATIONS.length,
     });
   });
 
@@ -132,6 +137,7 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
     const client = new OneBillClient({ ...config, session: sessionInfo.session });
     const server = createServer(client, {
       env,
+      confirmation,
       onUpstream401: async () => {
         const refreshed = await authProvider.handleUpstream401(sessionInfo.familyId);
         return refreshed;

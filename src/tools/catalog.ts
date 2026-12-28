@@ -11,9 +11,10 @@
  */
 
 import { inBandRefusals, readAllPages, type OneBillClient, type OrderElement } from '../onebill-client.js';
-import type { JsonValue } from '../types.js';
+import type { JsonValue, OneBillSession } from '../types.js';
 import { subscriptionReport } from '../subscription-report.js';
-import { closeSubscriberTool } from './close-subscriber.js';
+import { buildApiTools } from './api-tools.js';
+import type { ConfirmationService } from '../api/confirmation.js';
 
 export interface ToolDefinition {
   name: string;
@@ -116,6 +117,18 @@ function optionalInt(args: Record<string, JsonValue>, key: string): number | und
   return Math.trunc(n);
 }
 
+/** OneBill's account-number filter is a prefix search, including for invoices. */
+function exactInvoicePage(response: JsonValue, account: string): JsonValue {
+  if (!response || typeof response !== 'object' || Array.isArray(response)) throw new Error('Unrecognized invoice response.');
+  const page = response.page && typeof response.page === 'object' && !Array.isArray(response.page) ? response.page : response;
+  if (page.status === 'OK' && page.resultSize === 0 && page.invoice === undefined) return { status: 'OK', invoice: [], resultSize: 0, paging: response.paging ?? null };
+  if (!Array.isArray(response.invoice)) throw new Error('Unrecognized invoice response.');
+  const invoice = response.invoice.filter((row) =>
+    row !== null && typeof row === 'object' && !Array.isArray(row) && row.accountNumber === account);
+  return { status: response.status ?? null, invoice, resultSize: invoice.length, paging: response.paging ?? null,
+    note: 'Pagination is over OneBill prefix matches; a page may be empty even when later pages contain exact matches.' };
+}
+
 // ---------------------------------------------------------------------------
 // Read tools
 // ---------------------------------------------------------------------------
@@ -199,14 +212,7 @@ const READ_TOOLS: ToolDefinition[] = [
       const response = args.all_pages === true
         ? await readAllPages((start, limit) => client.getInvoices(account, { offset: start, limit }), ALL_PAGES_SIZE, offset)
         : await client.getInvoices(account, { limit: optionalInt(args, 'limit'), offset });
-      if (!response || typeof response !== 'object' || Array.isArray(response)) throw new Error('Unrecognized invoice response.');
-      const page = response.page && typeof response.page === 'object' && !Array.isArray(response.page) ? response.page : response;
-      if (page.status === 'OK' && page.resultSize === 0 && page.invoice === undefined) return { status: 'OK', invoice: [], resultSize: 0, paging: response.paging };
-      if (!Array.isArray(response.invoice)) throw new Error('Unrecognized invoice response.');
-      const invoice = response.invoice.filter((row) =>
-        row !== null && typeof row === 'object' && !Array.isArray(row) && row.accountNumber === account);
-      return { status: response.status, invoice, resultSize: invoice.length, paging: response.paging,
-        note: 'Pagination is over OneBill prefix matches; a page may be empty even when later pages contain exact matches.' };
+      return exactInvoicePage(response, account);
     },
   },
   {
@@ -300,7 +306,7 @@ const READ_TOOLS: ToolDefinition[] = [
       const limit = optionalInt(args, 'invoice_limit') ?? 5;
       const [subscriber, invoices, documents] = await Promise.allSettled([
         client.getSubscriber(account),
-        client.getInvoices(account, { limit }),
+        client.getInvoices(account, { limit }).then((response) => exactInvoicePage(response, account)),
         client.getSubscriberDocuments(account),
       ]);
       const unwrap = (r: PromiseSettledResult<JsonValue>) =>
@@ -383,44 +389,13 @@ const READ_TOOLS: ToolDefinition[] = [
       return problems.length > 0 ? { ok: false, problems, response } : { ok: true, response };
     },
   },
-  {
-    name: 'call_onebill_api',
-    title: 'Call any OneBill read endpoint',
-    description:
-      'Escape hatch for OneBill REST paths no named tool covers. GET only, and the path must start with /rest/. ' +
-      'OneBill’s surface varies by tenant configuration, so reach for this when a named tool does not exist ' +
-      'rather than assuming the data is unavailable. Example path: /rest/BillingService/v1/bills',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: str('REST path beginning with /rest/'),
-        query: {
-          type: 'object',
-          description: 'Optional query parameters as a flat object',
-          additionalProperties: { type: ['string', 'number', 'boolean'] },
-        },
-      },
-      required: ['path'],
-    },
-    readOnly: true,
-    handler: async (client, args) => {
-      const path = requireString(args, 'path');
-      if (!path.startsWith('/rest/')) {
-        throw new Error('path must start with /rest/ (this tool is read-only and scoped to the REST API)');
-      }
-      const query =
-        args.query && typeof args.query === 'object' && !Array.isArray(args.query)
-          ? (args.query as Record<string, string | number | boolean>)
-          : undefined;
-      return client.request('GET', path, { query });
-    },
-  },
+  ...buildApiTools({}),
 ];
 
-/** Closure is separately enabled for explicitly listed OneBill users. */
-export function getToolCatalog(env: NodeJS.ProcessEnv = process.env): ToolDefinition[] {
-  const allowedUsers = (env.ONEBILL_CLOSE_ALLOWED_USERS ?? '').split(',').map((user) => user.trim()).filter(Boolean);
-  return allowedUsers.length ? [...READ_TOOLS, closeSubscriberTool(allowedUsers)] : [...READ_TOOLS];
+/** Reads are always available; write execution is controlled separately. */
+export function getToolCatalog(env: NodeJS.ProcessEnv = process.env, confirmation?: ConfirmationService, refresh?: () => Promise<OneBillSession | undefined>): ToolDefinition[] {
+  const genericNames: Record<string, true> = { search_onebill_api: true, describe_onebill_api: true, call_onebill_api: true };
+  return [...READ_TOOLS.filter((tool) => !genericNames[tool.name]), ...buildApiTools(env, confirmation, refresh)];
 }
 
 export { READ_TOOLS };

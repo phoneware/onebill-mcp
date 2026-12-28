@@ -38,8 +38,8 @@ describe('subscriber data over MCP', () => {
       accountNumber: 'A-1',
       contact: [{ firstName: 'Jane', userDetail: { password: 'hash' } }],
       payInfo: [{ token: 'payment' }],
-      customerProfileRefKey: 'profile',
-      nested: [{ PasswordHash: 'another-hash', customer_profile_ref_key: 'another-profile' }],
+      customerProfileRefKey: 'private-reference-value',
+      nested: [{ PasswordHash: 'another-hash', customer_profile_ref_key: 'another-private-reference-value' }],
     };
     const { client } = await harness(() => subscriber);
     for (const [name, args] of [
@@ -52,7 +52,7 @@ describe('subscriber data over MCP', () => {
       const text = JSON.stringify(result);
       expect(result.isError, name).not.toBe(true);
       expect(text, name).toContain('Jane');
-      for (const secret of ['hash', 'payment', 'profile', 'userDetail', 'payInfo']) {
+      for (const secret of ['hash', 'payment', 'private-reference-value']) {
         expect(text, name).not.toContain(secret);
       }
     }

@@ -26,17 +26,13 @@ function fakeClient(overrides: Partial<Record<keyof OneBillClient, unknown>> = {
   } as unknown as OneBillClient;
 }
 
-describe('read-only catalog', () => {
-  it('never exposes billing mutations, even with legacy write configuration', () => {
-    for (const env of [{}, { ONEBILL_ENABLE_WRITES: 'true' }]) {
-      const tools = getToolCatalog(env as NodeJS.ProcessEnv);
-      const names = tools.map((item) => item.name);
-      for (const name of ['post_payment', 'create_order', 'generate_bill', 'reprint_invoice', 'regenerate_invoice']) {
-        expect(names).not.toContain(name);
-      }
-      expect(names).toEqual(expect.arrayContaining(['list_invoices', 'validate_order', 'subscription_report', 'call_onebill_api']));
-      expect(tools.every((item) => item.readOnly)).toBe(true);
-    }
+describe('catalog write gate', () => {
+  it('exposes change execution only when enabled', () => {
+    const disabled = getToolCatalog({});
+    const enabled = getToolCatalog({ ONEBILL_ENABLE_WRITES: 'true' });
+    expect(disabled.some((item) => item.name === 'execute_onebill_change')).toBe(false);
+    expect(enabled.some((item) => item.name === 'execute_onebill_change' && !item.readOnly)).toBe(true);
+    expect(enabled.map((item) => item.name)).toEqual(expect.arrayContaining(['list_invoices', 'validate_order', 'subscription_report', 'call_onebill_api']));
   });
 });
 

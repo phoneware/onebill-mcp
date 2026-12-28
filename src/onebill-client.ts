@@ -450,6 +450,8 @@ export class OneBillClient {
       body?: unknown;
       /** A POST that only reads (an order validation), so a transient failure may be retried like a GET. */
       idempotent?: boolean;
+      /** OSS uses the same session token with its tenant-prefixed authorization format. */
+      ossAuth?: boolean;
     } = {},
   ): Promise<T> {
     if (!path.startsWith('/')) path = `/${path}`;
@@ -475,7 +477,10 @@ export class OneBillClient {
           method,
           url,
           data: options.body,
-          headers: this.headers(),
+          headers: options.ossAuth
+            ? { ...this.headers(), Authorization: `${this.config.tenantId} ${this.session?.accessToken ?? ''}` }
+            : this.headers(),
+          timeout: retryable ? undefined : 120_000,
         });
         const ok = response.status >= 200 && response.status < 300;
         // A web page is never data: it is kilobytes of markup that would read as an answer.
@@ -525,7 +530,7 @@ export class OneBillClient {
     const refusals = inBandRefusals(response);
     // Every successful write answers status "OK"; anything else is a refusal, even with no detail.
     const status = (response as { status?: unknown } | null)?.status;
-    if (refusals.length === 0 && typeof status === 'string' && status !== 'OK') {
+    if (refusals.length === 0 && typeof status === 'string' && status !== 'OK' && status !== 'Success') {
       refusals.push(`status ${status}`);
     }
     if (refusals.length > 0) {
@@ -543,9 +548,9 @@ export class OneBillClient {
     return this.request('GET', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}`);
   }
 
-  /** OneBill closes the account and cancels all its subscriptions. */
-  closeSubscriber(accountNumber: string): Promise<JsonValue> {
-    return this.write('DELETE', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}`, undefined);
+  /** The configured OneBill tenant, used in OSS device-list paths. */
+  get tenantId(): string {
+    return this.config.tenantId;
   }
 
   /**

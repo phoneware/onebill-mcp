@@ -40,8 +40,9 @@ issues you an opaque token of its own.
 
 Consequences worth stating plainly:
 
-- Your OneBill password never enters the MCP transport, never reaches the model,
-  and is never stored. Only the bearer OneBill issued is persisted.
+- Your OneBill sign-in password is entered on the login page, not through the MCP
+  transport, and is not stored. Password fields in other operations can pass through
+  the MCP client, and are masked in previews and responses.
 - Every user signs in as themselves, so OneBill's own roles and permissions
   still apply. There is no shared service account.
 - Only the **tenant** credential (host, client id/secret, tenant identifier) is
@@ -67,10 +68,18 @@ Read tools, always available:
 | `validate_order` | Check an order for new subscription lines against OneBill's rules without placing it |
 | `account_summary` | Account, recent invoices, and documents in one call |
 | `find_user` | OneBill portal logins by username or role |
-| `call_onebill_api` | Any `/rest/` GET no named tool covers |
+| `search_onebill_api` | Find documented API operations |
+| `describe_onebill_api` | Inspect an operation's request and documentation |
+| `call_onebill_api` | Invoke a documented read or a `/rest/` GET |
+| `preview_onebill_change` | Preview a write and receive a single-use confirmation |
+| `execute_onebill_change` | Execute the matching confirmed write as the signed-in user |
 
-Billing changes are not available through this connector. Enter new subscription lines as
-orders in Omni. `validate_order` checks an order without placing it.
+Writes are available only when enabled by the operator. Each write requires a preview and
+explicit confirmation. The confirmation expires and can be used once, and changes run with
+the signed-in user's OneBill permissions. Card and bank-number fields are refused.
+Closing a subscriber cancels its subscriptions; reopening the account is documented, but
+whether that restores subscriptions is not. Enter new subscription lines as orders in Omni
+when appropriate. `validate_order` checks an order without placing it.
 
 ## Development
 

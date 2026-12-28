@@ -14,6 +14,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:cr
 export const SEALED_PURPOSES = {
   pendingAuthorization: 'onebill-mcp/pending-authorization',
   authorizationCode: 'onebill-mcp/authorization-code',
+  writeConfirmation: 'onebill-mcp/write-confirmation',
 } as const;
 
 export type SealedPurpose = (typeof SEALED_PURPOSES)[keyof typeof SEALED_PURPOSES];
