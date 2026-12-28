@@ -15,6 +15,20 @@ env:
   STOOP_FULL: ${{ github.event_name == 'schedule' && '1' || '0' }}
 
 jobs:
+  catalog-drift:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: jwaldrip/stoop@v0
+        with:
+          scope: catalog-drift
+      - run: stoop run --allow-network -- node scripts/generate-api-catalog.mjs --check
+        shell: bash
+
   test:
     runs-on: ubuntu-24.04
     steps:

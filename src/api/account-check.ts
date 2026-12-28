@@ -8,12 +8,23 @@ export async function accountCheck(client: OneBillClient, method: string, path: 
   if (!match) return null;
   const account = decodeURIComponent(match[1]);
   const closing = method === 'DELETE' && /^\/rest\/SubscriberService\/v1\/subscribers\/[^/]+$/i.test(path);
-  const subscriber = await client.getSubscriber(account);
+  let subscriber: unknown;
+  try {
+    subscriber = await client.getSubscriber(account);
+  } catch (error) {
+    if (!closing) throw error;
+  }
+  if (closing && (!isObject(subscriber) || subscriber.status !== 'OK' || subscriber.accountNumber !== account || subscriber.accountStatus === 'Lead')) {
+    const lead = await client.request('GET', `/rest/SubscriberService/v1/leads/${encodeURIComponent(account)}`);
+    if (isObject(lead) && lead.status === 'OK' && lead.accountNumber === account && lead.accountStatus === 'Lead') {
+      return { account, accountStatus: 'Lead', kind: 'lead' };
+    }
+    throw new Error('The exact subscriber or lead could not be read; closure refused.');
+  }
   if (!isObject(subscriber) || subscriber.status !== 'OK' || subscriber.accountNumber !== account) {
-    if (closing) throw new Error('The exact subscriber could not be read; closure refused.');
     return { account, warning: 'The exact subscriber could not be read.' };
   }
-  if (closing && subscriber.accountStatus !== 'Active') throw new Error('Only an exact Active subscriber can be closed.');
+  if (closing && subscriber.accountStatus !== 'Active') throw new Error('Only an exact Active subscriber or Lead can be closed.');
   const balance = subscriber.accountBalance;
   if (closing && (!isObject(balance) || typeof balance.totalAmount !== 'number' || !Number.isFinite(balance.totalAmount))) {
     throw new Error('The account balance could not be established; closure refused.');
