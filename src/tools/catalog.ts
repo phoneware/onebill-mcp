@@ -13,6 +13,7 @@
 import { inBandRefusals, readAllPages, type OneBillClient, type OrderElement } from '../onebill-client.js';
 import type { JsonValue } from '../types.js';
 import { subscriptionReport } from '../subscription-report.js';
+import { closeSubscriberTool } from './close-subscriber.js';
 
 export interface ToolDefinition {
   name: string;
@@ -137,13 +138,30 @@ const READ_TOOLS: ToolDefinition[] = [
       required: ['query'],
     },
     readOnly: true,
-    handler: async (client, args) =>
-      client.searchSubscribers({
-        query: requireString(args, 'query'),
-        by: typeof args.by === 'string' ? args.by : undefined,
-        limit: optionalInt(args, 'limit'),
-        offset: optionalInt(args, 'offset'),
-      }),
+    handler: async (client, args) => {
+      const query = requireString(args, 'query');
+      if (args.by !== 'accountNumber') return client.searchSubscribers({
+        query, by: typeof args.by === 'string' ? args.by : undefined,
+        limit: optionalInt(args, 'limit'), offset: optionalInt(args, 'offset'),
+      });
+      const response = await readAllPages(
+        (offset, limit) => client.searchSubscribers({ query, by: 'accountNumber', offset, limit }),
+        ALL_PAGES_SIZE,
+      );
+      if (response && typeof response === 'object' && !Array.isArray(response) &&
+          response.page && typeof response.page === 'object' && !Array.isArray(response.page) &&
+          response.page.status === 'OK' && response.page.resultSize === 0) {
+        return { status: 'OK', subscriber: [], totalCount: 0, resultSize: 0 };
+      }
+      if (!response || typeof response !== 'object' || Array.isArray(response) ||
+          !Array.isArray(response.subscriber) || !response.paging ||
+          typeof response.paging !== 'object' || Array.isArray(response.paging) || response.paging.complete !== true) {
+        throw new Error('Could not establish an exact account match from the complete OneBill search.');
+      }
+      const subscribers = response.subscriber.filter((row) =>
+        row !== null && typeof row === 'object' && !Array.isArray(row) && row.accountNumber === query);
+      return { ...response, subscriber: subscribers, totalCount: subscribers.length, resultSize: subscribers.length };
+    },
   },
   {
     name: 'get_subscriber',
@@ -177,14 +195,18 @@ const READ_TOOLS: ToolDefinition[] = [
     readOnly: true,
     handler: async (client, args) => {
       const account = requireString(args, 'account_number');
-      if (args.all_pages === true) {
-        return readAllPages(
-          (offset, limit) => client.getInvoices(account, { offset, limit }),
-          ALL_PAGES_SIZE,
-          optionalInt(args, 'offset') ?? 0,
-        );
-      }
-      return client.getInvoices(account, { limit: optionalInt(args, 'limit'), offset: optionalInt(args, 'offset') });
+      const offset = optionalInt(args, 'offset') ?? 0;
+      const response = args.all_pages === true
+        ? await readAllPages((start, limit) => client.getInvoices(account, { offset: start, limit }), ALL_PAGES_SIZE, offset)
+        : await client.getInvoices(account, { limit: optionalInt(args, 'limit'), offset });
+      if (!response || typeof response !== 'object' || Array.isArray(response)) throw new Error('Unrecognized invoice response.');
+      const page = response.page && typeof response.page === 'object' && !Array.isArray(response.page) ? response.page : response;
+      if (page.status === 'OK' && page.resultSize === 0 && page.invoice === undefined) return { status: 'OK', invoice: [], resultSize: 0, paging: response.paging };
+      if (!Array.isArray(response.invoice)) throw new Error('Unrecognized invoice response.');
+      const invoice = response.invoice.filter((row) =>
+        row !== null && typeof row === 'object' && !Array.isArray(row) && row.accountNumber === account);
+      return { status: response.status, invoice, resultSize: invoice.length, paging: response.paging,
+        note: 'Pagination is over OneBill prefix matches; a page may be empty even when later pages contain exact matches.' };
     },
   },
   {
@@ -395,9 +417,10 @@ const READ_TOOLS: ToolDefinition[] = [
   },
 ];
 
-/** The tool set for this deployment. Legacy write configuration has no effect. */
-export function getToolCatalog(_env: NodeJS.ProcessEnv = process.env): ToolDefinition[] {
-  return [...READ_TOOLS];
+/** Closure is separately enabled for explicitly listed OneBill users. */
+export function getToolCatalog(env: NodeJS.ProcessEnv = process.env): ToolDefinition[] {
+  const allowedUsers = (env.ONEBILL_CLOSE_ALLOWED_USERS ?? '').split(',').map((user) => user.trim()).filter(Boolean);
+  return allowedUsers.length ? [...READ_TOOLS, closeSubscriberTool(allowedUsers)] : [...READ_TOOLS];
 }
 
 export { READ_TOOLS };

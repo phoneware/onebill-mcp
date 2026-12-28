@@ -40,6 +40,30 @@ describe('read-only catalog', () => {
   });
 });
 
+describe('exact account matching', () => {
+  it('excludes subscriber prefix matches', async () => {
+    const client = fakeClient({ searchSubscribers: vi.fn().mockResolvedValue({
+      status: 'OK', subscriber: [{ accountNumber: '47548' }, { accountNumber: '47549' }],
+    }) });
+    const result = await tool('find_subscriber').handler(client, { query: '4754', by: 'accountNumber' });
+    expect(result).toMatchObject({ subscriber: [], totalCount: 0 });
+  });
+
+  it('excludes invoices for a longer account number', async () => {
+    const client = fakeClient({ getInvoices: vi.fn().mockResolvedValue({
+      status: 'OK', invoice: [{ accountNumber: '28605' }, { accountNumber: '2860' }],
+    }) });
+    const result = await tool('list_invoices').handler(client, { account_number: '2860' });
+    expect(result).toMatchObject({ invoice: [{ accountNumber: '2860' }] });
+  });
+
+  it('returns an empty invoice list when OneBill omits the array', async () => {
+    const client = fakeClient({ getInvoices: vi.fn().mockResolvedValue({ status: 'OK', resultSize: 0 }) });
+    const result = await tool('list_invoices').handler(client, { account_number: '123' });
+    expect(result).toMatchObject({ invoice: [], resultSize: 0 });
+  });
+});
+
 describe('argument validation', () => {
   it('rejects a missing account number rather than calling OneBill', async () => {
     const client = fakeClient();

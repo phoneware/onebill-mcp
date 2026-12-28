@@ -543,6 +543,11 @@ export class OneBillClient {
     return this.request('GET', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}`);
   }
 
+  /** OneBill closes the account and cancels all its subscriptions. */
+  closeSubscriber(accountNumber: string): Promise<JsonValue> {
+    return this.write('DELETE', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}`, undefined);
+  }
+
   /**
    * Search subscribers. `by` selects the OneBill field to match against. On the current OneBill
    * host `companyName` matches a partial, case-insensitive name and `accountNumber` matches

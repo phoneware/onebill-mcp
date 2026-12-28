@@ -54,7 +54,7 @@ export const SERVER_INSTRUCTIONS = [
   'Two facts that explain most billing disputes: payments apply to the oldest outstanding invoice regardless of customer intent,',
   'and collections is not balance-sensitive, so a one cent residual runs the full notice cycle to suspension.',
   'Use account_summary for "what is going on with this customer" rather than chaining calls.',
-  'Billing changes are not available through this connector. Use validate_order to check new subscription lines without placing an order.',
+  'Account closure is restricted to authorized users and cancels all subscriptions. Use validate_order to check new subscription lines without placing an order.',
   'Enter new subscription lines as orders in Omni.',
 ].join(' ');
 
@@ -115,7 +115,7 @@ export function createServer(
       try {
         result = await executeCall();
       } catch (firstErr) {
-        if (firstErr instanceof OneBillError && firstErr.isAuthFailure && onUpstream401) {
+        if (tool.readOnly && firstErr instanceof OneBillError && firstErr.isAuthFailure && onUpstream401) {
           logger.info('Tool call encountered upstream 401; attempting forced leased refresh and single retry', {
             tool: tool.name,
           });
