@@ -1,0 +1,38 @@
+{
+  "entries": {
+    "6b648520-4e4d-42c8-9179-aee2b23a2b5d": { "path": "/rest/ProductService/v1/products/priceplan/charge/{chargeId}", "reason": "The published URL targets a product; the entry's example targets the price plan charge." },
+    "55ec5e8f-1bda-44c0-a41c-b50032955126": { "path": "/rest/PartnerService/v1/partners/deletePartner/{accountNumber}", "reason": "Replace the sample partner account in the published path." },
+    "64b1e765-a150-4061-8393-a6b663d9f5bb": { "path": "/rest/SubscriberService/v1/subscribers/{accountNumber}/subscriptions", "reason": "Replace the sample subscriber account in the published path." },
+    "8e33d149-5c52-4d6c-be83-42999d3a013f": { "path": "/rest/SubscriberService/v1/subscribers/{accountNumber}/bills/{billNumber}/transactions", "reason": "Replace sample subscriber and bill identifiers in the published path." },
+    "20ee2573-a2d4-4252-85e2-6602a18b99a6": { "path": "/rest/InvoiceService/v1/invoices/{invoiceNumber}/modify", "reason": "Replace the sample invoice identifier in the published path." },
+    "59b4df25-919e-42c4-ac18-f1df838edca7": { "path": "/rest/TicketManagementService/v1/tickets/{ticketId}", "reason": "Replace the sample ticket identifier in the published path." },
+    "d9823437-fbb7-4b4e-9139-01f8c96d122e": { "path": "/rest/TicketManagementService/v1/tickets/{ticketId}", "reason": "Replace the sample ticket identifier in the published path." },
+    "6497be24-5d09-413a-abd8-7ee7126d8114": { "path": "/rest/TicketManagementService/v1/ticketResponseTemplates/{templateId}", "reason": "Replace the sample template identifier in the published path." },
+    "0be6d3f7-c571-44b9-a3fa-113c2f1a265d": { "path": "/rest/UserService/v1/users/{userName}", "reason": "Replace the sample username j.doe with the documented userName parameter." },
+    "5b35c077-4161-48c0-9820-4dc39521db21": { "path": "/rest/RuleService/v1/rules/{contextName}/{ruleName}", "reason": "The published URL omits /rest; the entry's example includes it." },
+    "88852439-4a63-41af-921f-2658059c3b84": { "path": "/rest/RuleService/v1/rules/{contextName}/{ruleName}", "reason": "The published URL omits /rest; the entry's example includes it." },
+    "a3b2203a-0af2-48f7-bbb1-3b8ddfc5d36b": { "path": "/rest/RuleService/v1/rules/CollectionExit/Collection_Exit_Criteria", "reason": "The /rest prefix is inferred from sibling RuleService endpoints; this entry has no example." },
+    "55d7f200-3daa-4472-a682-8d9327ac1835": { "method": "PUT", "path": "/rest/OrderService/v1/orders/{orderNumber}", "reason": "The documented Update Quote example converts with orderState 1005. Supply the complete body; the empty entry provides none." },
+    "520b592e-0cd3-4ff7-8076-04ec398ef3be": { "method": "PUT", "path": "/rest/OrderService/v1/orders/{orderNumber}", "reason": "Discard uses the documented quote update PUT; the guide does not establish whether the state is 1009 (Quote Deleted) or 1022 (Discarded). Supply the body and confirm the intended state with OneBill." },
+    "37a732e9-bc1d-4e77-8019-309a4be3125e": { "method": "POST", "path": "/rest/OrderService/v1/order", "reason": "The documented Create Quote uses the order endpoint with orderState 1002. Supply the complete body; the empty entry provides none." },
+    "170eeda3-5d59-4605-a167-952098049512": { "reason": "Examples retain the literal Rule_name placeholder rather than a concrete identifier." },
+    "40170c9c-df08-41ad-8384-4ba2abaf8a31": { "reason": "One example lists partners rather than fetching the specified partner; the list is represented separately." },
+    "51d5fb5c-8bb3-47fe-b5b3-0630ec53dbd1": { "path": "/rest/ProductService/v1/products/resellTemplate/{template_name}", "reason": "Convert the documented angle-bracket template name to a path parameter." },
+    "7ea9cd9a-118c-4689-ae8c-562113358271": { "path": "/rest/ProductService/v1/products/resellTemplate/{template_name}", "reason": "Convert the documented angle-bracket template name to a path parameter." },
+    "e526146e-fd13-4701-bd18-863a75511cb2": { "path": "/rest/ProductService/v1/products/resellTemplate/{template_name}", "reason": "Convert the documented angle-bracket template name to a path parameter." },
+    "8dbee21c-d750-4d49-bdda-46599de50029": { "reason": "The examples omit the documented order number segment." },
+    "2ba10825-153c-4443-bf44-3a464282c48f": { "reason": "The example omits the documented order number segment." },
+    "63da70fd-e0ba-4c8d-8771-41b93981a384": { "reason": "The example points to ticketTemplateNames rather than the documented delete URL; verify with OneBill before execution." },
+    "62e5f94f-826b-402a-8197-40f48f7e9661": { "reason": "The example omits the documented rule name segment." },
+    "e21b51e1-6a2a-43a2-a488-df5ac2f6a647": { "reason": "The example omits the documented rule name segment." },
+    "4435a3ce-0a1c-4ba0-9bb3-92203d14ed86": { "reason": "The example omits the documented rule name segment." },
+    "7d9d8796-a2af-4e92-ac31-bbca3bdf54f2": { "reason": "The example uses a Rule_Name placeholder rather than the documented fixed rule name." }
+  },
+  "ossDevicePath": "/proactive/rest/api/deviceManagement/{tenant}/{deviceType}/{customerId}/{deviceState}/{itemsPerPage}/{carton}/{locationCode}/{currentPage}/{partnerAccountNumber}",
+  "additional": [
+    { "id": "prose-oauth-token", "system": "bss", "method": "POST", "path": "/oauth/token", "name": "OAuth token", "folder": "Authentication", "reason": "Documented in the developer guide authentication prose." },
+    { "id": "example-list-partners", "system": "bss", "method": "GET", "path": "/rest/PartnerService/v1/partners", "name": "List partners", "folder": "Partners", "reason": "The Get Partner entry includes a list partners example." },
+    { "id": "example-order-validation-metadata", "system": "bss", "method": "GET", "path": "/rest/RuleService/v1/rules/OrderValidation/metadata", "name": "Order validation rule metadata", "folder": "Rules", "reason": "Documented in the OrderValidation example." },
+    { "id": "prose-oss-login", "system": "oss", "method": "POST", "path": "/proactive/rest/authentication/login", "name": "OSS login", "folder": "Authentication", "reason": "Documented in OSS guide authentication prose; execution is unavailable until OSS authentication is connected." }
+  ]
+}

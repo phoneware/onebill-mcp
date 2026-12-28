@@ -11,8 +11,10 @@
  */
 
 import { inBandRefusals, readAllPages, type OneBillClient, type OrderElement } from '../onebill-client.js';
-import type { JsonValue } from '../types.js';
+import type { JsonValue, OneBillSession } from '../types.js';
 import { subscriptionReport } from '../subscription-report.js';
+import { buildApiTools } from './api-tools.js';
+import type { ConfirmationService } from '../api/confirmation.js';
 
 export interface ToolDefinition {
   name: string;
@@ -115,6 +117,18 @@ function optionalInt(args: Record<string, JsonValue>, key: string): number | und
   return Math.trunc(n);
 }
 
+/** OneBill's account-number filter is a prefix search, including for invoices. */
+function exactInvoicePage(response: JsonValue, account: string): JsonValue {
+  if (!response || typeof response !== 'object' || Array.isArray(response)) throw new Error('Unrecognized invoice response.');
+  const page = response.page && typeof response.page === 'object' && !Array.isArray(response.page) ? response.page : response;
+  if (page.status === 'OK' && page.resultSize === 0 && page.invoice === undefined) return { status: 'OK', invoice: [], resultSize: 0, paging: response.paging ?? null };
+  if (!Array.isArray(response.invoice)) throw new Error('Unrecognized invoice response.');
+  const invoice = response.invoice.filter((row) =>
+    row !== null && typeof row === 'object' && !Array.isArray(row) && row.accountNumber === account);
+  return { status: response.status ?? null, invoice, resultSize: invoice.length, paging: response.paging ?? null,
+    note: 'Pagination is over OneBill prefix matches; a page may be empty even when later pages contain exact matches.' };
+}
+
 // ---------------------------------------------------------------------------
 // Read tools
 // ---------------------------------------------------------------------------
@@ -137,13 +151,30 @@ const READ_TOOLS: ToolDefinition[] = [
       required: ['query'],
     },
     readOnly: true,
-    handler: async (client, args) =>
-      client.searchSubscribers({
-        query: requireString(args, 'query'),
-        by: typeof args.by === 'string' ? args.by : undefined,
-        limit: optionalInt(args, 'limit'),
-        offset: optionalInt(args, 'offset'),
-      }),
+    handler: async (client, args) => {
+      const query = requireString(args, 'query');
+      if (args.by !== 'accountNumber') return client.searchSubscribers({
+        query, by: typeof args.by === 'string' ? args.by : undefined,
+        limit: optionalInt(args, 'limit'), offset: optionalInt(args, 'offset'),
+      });
+      const response = await readAllPages(
+        (offset, limit) => client.searchSubscribers({ query, by: 'accountNumber', offset, limit }),
+        ALL_PAGES_SIZE,
+      );
+      if (response && typeof response === 'object' && !Array.isArray(response) &&
+          response.page && typeof response.page === 'object' && !Array.isArray(response.page) &&
+          response.page.status === 'OK' && response.page.resultSize === 0) {
+        return { status: 'OK', subscriber: [], totalCount: 0, resultSize: 0 };
+      }
+      if (!response || typeof response !== 'object' || Array.isArray(response) ||
+          !Array.isArray(response.subscriber) || !response.paging ||
+          typeof response.paging !== 'object' || Array.isArray(response.paging) || response.paging.complete !== true) {
+        throw new Error('Could not establish an exact account match from the complete OneBill search.');
+      }
+      const subscribers = response.subscriber.filter((row) =>
+        row !== null && typeof row === 'object' && !Array.isArray(row) && row.accountNumber === query);
+      return { ...response, subscriber: subscribers, totalCount: subscribers.length, resultSize: subscribers.length };
+    },
   },
   {
     name: 'get_subscriber',
@@ -177,14 +208,11 @@ const READ_TOOLS: ToolDefinition[] = [
     readOnly: true,
     handler: async (client, args) => {
       const account = requireString(args, 'account_number');
-      if (args.all_pages === true) {
-        return readAllPages(
-          (offset, limit) => client.getInvoices(account, { offset, limit }),
-          ALL_PAGES_SIZE,
-          optionalInt(args, 'offset') ?? 0,
-        );
-      }
-      return client.getInvoices(account, { limit: optionalInt(args, 'limit'), offset: optionalInt(args, 'offset') });
+      const offset = optionalInt(args, 'offset') ?? 0;
+      const response = args.all_pages === true
+        ? await readAllPages((start, limit) => client.getInvoices(account, { offset: start, limit }), ALL_PAGES_SIZE, offset)
+        : await client.getInvoices(account, { limit: optionalInt(args, 'limit'), offset });
+      return exactInvoicePage(response, account);
     },
   },
   {
@@ -278,7 +306,7 @@ const READ_TOOLS: ToolDefinition[] = [
       const limit = optionalInt(args, 'invoice_limit') ?? 5;
       const [subscriber, invoices, documents] = await Promise.allSettled([
         client.getSubscriber(account),
-        client.getInvoices(account, { limit }),
+        client.getInvoices(account, { limit }).then((response) => exactInvoicePage(response, account)),
         client.getSubscriberDocuments(account),
       ]);
       const unwrap = (r: PromiseSettledResult<JsonValue>) =>
@@ -361,43 +389,13 @@ const READ_TOOLS: ToolDefinition[] = [
       return problems.length > 0 ? { ok: false, problems, response } : { ok: true, response };
     },
   },
-  {
-    name: 'call_onebill_api',
-    title: 'Call any OneBill read endpoint',
-    description:
-      'Escape hatch for OneBill REST paths no named tool covers. GET only, and the path must start with /rest/. ' +
-      'OneBill’s surface varies by tenant configuration, so reach for this when a named tool does not exist ' +
-      'rather than assuming the data is unavailable. Example path: /rest/BillingService/v1/bills',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: str('REST path beginning with /rest/'),
-        query: {
-          type: 'object',
-          description: 'Optional query parameters as a flat object',
-          additionalProperties: { type: ['string', 'number', 'boolean'] },
-        },
-      },
-      required: ['path'],
-    },
-    readOnly: true,
-    handler: async (client, args) => {
-      const path = requireString(args, 'path');
-      if (!path.startsWith('/rest/')) {
-        throw new Error('path must start with /rest/ (this tool is read-only and scoped to the REST API)');
-      }
-      const query =
-        args.query && typeof args.query === 'object' && !Array.isArray(args.query)
-          ? (args.query as Record<string, string | number | boolean>)
-          : undefined;
-      return client.request('GET', path, { query });
-    },
-  },
+  ...buildApiTools({}),
 ];
 
-/** The tool set for this deployment. Legacy write configuration has no effect. */
-export function getToolCatalog(_env: NodeJS.ProcessEnv = process.env): ToolDefinition[] {
-  return [...READ_TOOLS];
+/** Reads are always available; write execution is controlled separately. */
+export function getToolCatalog(env: NodeJS.ProcessEnv = process.env, confirmation?: ConfirmationService, refresh?: () => Promise<OneBillSession | undefined>): ToolDefinition[] {
+  const genericNames: Record<string, true> = { search_onebill_api: true, describe_onebill_api: true, call_onebill_api: true };
+  return [...READ_TOOLS.filter((tool) => !genericNames[tool.name]), ...buildApiTools(env, confirmation, refresh)];
 }
 
 export { READ_TOOLS };

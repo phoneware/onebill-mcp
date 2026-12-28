@@ -26,17 +26,37 @@ function fakeClient(overrides: Partial<Record<keyof OneBillClient, unknown>> = {
   } as unknown as OneBillClient;
 }
 
-describe('read-only catalog', () => {
-  it('never exposes billing mutations, even with legacy write configuration', () => {
-    for (const env of [{}, { ONEBILL_ENABLE_WRITES: 'true' }]) {
-      const tools = getToolCatalog(env as NodeJS.ProcessEnv);
-      const names = tools.map((item) => item.name);
-      for (const name of ['post_payment', 'create_order', 'generate_bill', 'reprint_invoice', 'regenerate_invoice']) {
-        expect(names).not.toContain(name);
-      }
-      expect(names).toEqual(expect.arrayContaining(['list_invoices', 'validate_order', 'subscription_report', 'call_onebill_api']));
-      expect(tools.every((item) => item.readOnly)).toBe(true);
-    }
+describe('catalog write gate', () => {
+  it('exposes change execution only when enabled', () => {
+    const disabled = getToolCatalog({});
+    const enabled = getToolCatalog({ ONEBILL_ENABLE_WRITES: 'true' });
+    expect(disabled.some((item) => item.name === 'execute_onebill_change')).toBe(false);
+    expect(enabled.some((item) => item.name === 'execute_onebill_change' && !item.readOnly)).toBe(true);
+    expect(enabled.map((item) => item.name)).toEqual(expect.arrayContaining(['list_invoices', 'validate_order', 'subscription_report', 'call_onebill_api']));
+  });
+});
+
+describe('exact account matching', () => {
+  it('excludes subscriber prefix matches', async () => {
+    const client = fakeClient({ searchSubscribers: vi.fn().mockResolvedValue({
+      status: 'OK', subscriber: [{ accountNumber: '47548' }, { accountNumber: '47549' }],
+    }) });
+    const result = await tool('find_subscriber').handler(client, { query: '4754', by: 'accountNumber' });
+    expect(result).toMatchObject({ subscriber: [], totalCount: 0 });
+  });
+
+  it('excludes invoices for a longer account number', async () => {
+    const client = fakeClient({ getInvoices: vi.fn().mockResolvedValue({
+      status: 'OK', invoice: [{ accountNumber: '28605' }, { accountNumber: '2860' }],
+    }) });
+    const result = await tool('list_invoices').handler(client, { account_number: '2860' });
+    expect(result).toMatchObject({ invoice: [{ accountNumber: '2860' }] });
+  });
+
+  it('returns an empty invoice list when OneBill omits the array', async () => {
+    const client = fakeClient({ getInvoices: vi.fn().mockResolvedValue({ status: 'OK', resultSize: 0 }) });
+    const result = await tool('list_invoices').handler(client, { account_number: '123' });
+    expect(result).toMatchObject({ invoice: [], resultSize: 0 });
   });
 });
 
@@ -76,10 +96,10 @@ describe('call_onebill_api', () => {
     });
   });
 
-  it('ignores a non-object query instead of failing the call', async () => {
+  it('rejects a non-object query rather than silently dropping it', async () => {
     const client = fakeClient();
-    await tool('call_onebill_api').handler(client, { path: '/rest/x', query: 'nope' });
-    expect(client.request).toHaveBeenCalledWith('GET', '/rest/x', { query: undefined });
+    await expect(tool('call_onebill_api').handler(client, { path: '/rest/x', query: 'nope' })).rejects.toThrow(/query/);
+    expect(client.request).not.toHaveBeenCalled();
   });
 });
 

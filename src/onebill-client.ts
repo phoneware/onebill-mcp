@@ -31,6 +31,9 @@ import { logger } from './utils/logger.js';
 /** The most pages one all-pages read will fetch: a runaway loop must not hammer OneBill. */
 export const MAX_PAGES = 40;
 
+/** Maximum upstream binary document size, before base64 encoding. */
+export const MAX_BINARY_BYTES = 5 * 1024 * 1024;
+
 /**
  * The rows of one list response: the single top-level array in it. OneBill names that array per
  * endpoint (`invoice`, `order`, `subscriber`) and its `totalCount` is not reliable, so the array is
@@ -450,6 +453,10 @@ export class OneBillClient {
       body?: unknown;
       /** A POST that only reads (an order validation), so a transient failure may be retried like a GET. */
       idempotent?: boolean;
+      /** OSS uses the same session token with its tenant-prefixed authorization format. */
+      ossAuth?: boolean;
+      /** Preserve binary document bytes for an MCP embedded resource. */
+      binary?: boolean;
     } = {},
   ): Promise<T> {
     if (!path.startsWith('/')) path = `/${path}`;
@@ -475,9 +482,30 @@ export class OneBillClient {
           method,
           url,
           data: options.body,
-          headers: this.headers(),
+          headers: options.ossAuth
+            ? { ...this.headers(), Authorization: `${this.config.tenantId} ${this.session?.accessToken ?? ''}` }
+            : this.headers(),
+          timeout: retryable ? undefined : 120_000,
+          ...(!retryable ? { maxRedirects: 0 } : {}),
+          ...(options.binary ? { responseType: 'arraybuffer', maxContentLength: MAX_BINARY_BYTES } : {}),
         });
         const ok = response.status >= 200 && response.status < 300;
+        if (ok && options.binary) {
+          const bytes = Buffer.from(response.data);
+          if (bytes.length > MAX_BINARY_BYTES) {
+            throw new OneBillError('OneBill binary response exceeds the 5 MiB limit', response.status, path);
+          }
+          const header = response.headers['content-type'];
+          const mimeType = typeof header === 'string' ? header.split(';', 1)[0].trim().toLowerCase() : 'application/octet-stream';
+          if (mimeType === 'text/html' || isWebPage(bytes.subarray(0, 1024).toString('utf8'))) {
+            throw new OneBillError('OneBill returned a web page, not a document', response.status, path);
+          }
+          if (!['application/pdf', 'application/octet-stream'].includes(mimeType) ||
+              !bytes.subarray(0, 4).equals(Buffer.from('%PDF'))) {
+            throw new OneBillError('OneBill returned an invalid PDF document', response.status, path);
+          }
+          return { __onebillResource: { mimeType, base64: bytes.toString('base64') } } as T;
+        }
         // A web page is never data: it is kilobytes of markup that would read as an answer.
         const webPage = isWebPage(response.data);
         // A subscriber response must be structured so the MCP output filter can
@@ -497,6 +525,7 @@ export class OneBillClient {
         );
         waitMs = retryAfterMs(response.headers);
       } catch (err) {
+        if (err instanceof OneBillError) throw err;
         const axiosErr = err as AxiosError;
         failure = new OneBillError(
           `OneBill ${method} ${path} failed: ${axiosErr.message}`,
@@ -507,7 +536,7 @@ export class OneBillClient {
       }
       if (attempt >= attempts || !isTransient(failure.status)) throw failure;
       const delay = waitMs ?? RETRY_DELAYS_MS[attempt - 1];
-      logger.warn('OneBill call failed transiently; retrying', { method, path, status: failure.status, attempt });
+      logger.warn('OneBill call failed transiently; retrying', { method, status: failure.status, attempt });
       await this.sleep(delay);
     }
   }
@@ -525,7 +554,7 @@ export class OneBillClient {
     const refusals = inBandRefusals(response);
     // Every successful write answers status "OK"; anything else is a refusal, even with no detail.
     const status = (response as { status?: unknown } | null)?.status;
-    if (refusals.length === 0 && typeof status === 'string' && status !== 'OK') {
+    if (refusals.length === 0 && typeof status === 'string' && status !== 'OK' && status !== 'Success') {
       refusals.push(`status ${status}`);
     }
     if (refusals.length > 0) {
@@ -541,6 +570,11 @@ export class OneBillClient {
   /** One subscriber (a billing account) by its account number, e.g. "SR1707". */
   getSubscriber(accountNumber: string): Promise<JsonValue> {
     return this.request('GET', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}`);
+  }
+
+  /** The configured OneBill tenant, used in OSS device-list paths. */
+  get tenantId(): string {
+    return this.config.tenantId;
   }
 
   /**
@@ -590,6 +624,7 @@ export class OneBillClient {
   getInvoice(invoiceNumber: string, contentType: 'xml' | 'pdf' | 'json' = 'xml'): Promise<JsonValue> {
     return this.request('GET', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}`, {
       query: { contentType },
+      binary: contentType === 'pdf',
     });
   }
 

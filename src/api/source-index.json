@@ -1,0 +1,1808 @@
+[
+  {
+    "sourceId": "0f36c6e7-dd60-46b3-8a7d-bad314c0ae70",
+    "system": "bss",
+    "folder": "Pricing/Product/Create Product",
+    "name": "Sample Product",
+    "operationId": "post_productservice_product"
+  },
+  {
+    "sourceId": "7bd6c9d3-23f7-40f6-a6ea-36959b85e3bc",
+    "system": "bss",
+    "folder": "Pricing/Product/Create Product",
+    "name": "With Promotions",
+    "operationId": "post_productservice_product"
+  },
+  {
+    "sourceId": "1090f547-ea99-4f00-802e-7692249f0a1e",
+    "system": "bss",
+    "folder": "Pricing/Product/Create Product",
+    "name": "With Taxation",
+    "operationId": "post_productservice_product"
+  },
+  {
+    "sourceId": "6d6babb0-e139-4d72-97bc-1931cb733b89",
+    "system": "bss",
+    "folder": "Pricing/Product/Get Product",
+    "name": "Get Product",
+    "operationId": "get_productservice_products_by_productcode"
+  },
+  {
+    "sourceId": "72d08cc4-8c65-4480-879b-974eef051190",
+    "system": "bss",
+    "folder": "Pricing/Product/Get Product",
+    "name": "Search Product",
+    "operationId": "get_productservice_products"
+  },
+  {
+    "sourceId": "62092e34-7c47-4980-b13e-89fb543c43ae",
+    "system": "bss",
+    "folder": "Pricing/Product/Update Product",
+    "name": "Update Price plan",
+    "operationId": "put_productservice_product"
+  },
+  {
+    "sourceId": "c41d6325-1362-41f6-be31-510f3eafd51b",
+    "system": "bss",
+    "folder": "Pricing/Product/Delete Product",
+    "name": "Delete Product",
+    "operationId": "delete_productservice_products_by_productcode"
+  },
+  {
+    "sourceId": "cbe425ea-c809-4933-a3ef-35223449dd25",
+    "system": "bss",
+    "folder": "Pricing/Product/Delete Product",
+    "name": "Delete Priceplan",
+    "operationId": "delete_productservice_products_priceplan_by_priceplanid"
+  },
+  {
+    "sourceId": "6b648520-4e4d-42c8-9179-aee2b23a2b5d",
+    "system": "bss",
+    "folder": "Pricing/Product/Delete Product",
+    "name": "Delete Priceplan Charge",
+    "operationId": "delete_productservice_products_priceplan_charge_by_chargeid"
+  },
+  {
+    "sourceId": "1e469464-19de-4dd5-956f-eb8853e00234",
+    "system": "bss",
+    "folder": "Pricing/Bundles/Create Bundle",
+    "name": "Create Bundle",
+    "operationId": "post_productservice_products_bundle"
+  },
+  {
+    "sourceId": "cf12b32f-4f6c-410e-8e07-c78ce0609e17",
+    "system": "bss",
+    "folder": "Pricing/Bundles/Update Bundle",
+    "name": "Update Bundle",
+    "operationId": "put_productservice_products_bundle"
+  },
+  {
+    "sourceId": "6676f006-3238-41ca-9028-1b8246bb6502",
+    "system": "bss",
+    "folder": "Pricing/Bundles/Get Bundle",
+    "name": "Get Bundle",
+    "operationId": "get_productservice_bundles_by_bundlecode"
+  },
+  {
+    "sourceId": "ed7b820d-8790-4ac3-947f-a331fb1445f1",
+    "system": "bss",
+    "folder": "Pricing/Bundles/Search Bundle",
+    "name": "Search Bundle",
+    "operationId": "get_productservice_bundles"
+  },
+  {
+    "sourceId": "635ec896-f39a-440f-863f-4fee6fed8c29",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Coupon",
+    "name": "Create Coupon",
+    "operationId": "post_promotionservice_promotions_coupon"
+  },
+  {
+    "sourceId": "04b11f3f-84f9-4ed9-8b08-0a05f0ecbbe4",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Coupon",
+    "name": "Get Coupon",
+    "operationId": "get_promotionservice_promotions_coupons_by_couponcode"
+  },
+  {
+    "sourceId": "4ed2cf83-b048-4584-8605-83f0a3f0d2a0",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Coupon",
+    "name": "Get list of Coupons",
+    "operationId": "get_promotionservice_promotions_coupons"
+  },
+  {
+    "sourceId": "05721923-6636-485f-be67-a5f73cc7159e",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Coupon",
+    "name": "Update coupon",
+    "operationId": "put_promotionservice_promotions_coupons_by_couponcode"
+  },
+  {
+    "sourceId": "962fbf4d-3912-4cde-89b2-add7468d9676",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Coupon",
+    "name": "Delete coupon",
+    "operationId": "delete_promotionservice_promotions_coupons_by_couponcode"
+  },
+  {
+    "sourceId": "7eea99ea-f5b6-4b4b-9ba4-8eb41dba26ad",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Discount",
+    "name": "Create Discount",
+    "operationId": "post_promotionservice_promotions_discount"
+  },
+  {
+    "sourceId": "d8d538a3-be3e-4030-8913-79c7ebfc932a",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Discount",
+    "name": "Get Specific Discount",
+    "operationId": "get_promotionservice_promotions_discounts_by_discountcode"
+  },
+  {
+    "sourceId": "acc4050f-0f26-4706-af01-4429ceb961c1",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Discount",
+    "name": "Get List of Discounts",
+    "operationId": "get_promotionservice_promotions_discounts"
+  },
+  {
+    "sourceId": "6dcd70b9-5986-49db-bcb8-1f999f14d70a",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Discount",
+    "name": "Update Discount",
+    "operationId": "put_promotionservice_promotions_discounts_by_discountcode"
+  },
+  {
+    "sourceId": "07a5b039-c13c-4bfa-bfb5-f8b500d13f98",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Grants",
+    "name": "Create Grant",
+    "operationId": "post_promotionservice_promotions_grant"
+  },
+  {
+    "sourceId": "a3a24ae4-6ae5-4365-88d2-6d6d59db01b6",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Grants",
+    "name": "Get Specific Grant",
+    "operationId": "get_promotionservice_promotions_grants_by_grantcode"
+  },
+  {
+    "sourceId": "1acef9f3-0680-4bcc-a6d0-d6ebe65fa27d",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Grants",
+    "name": "Get list of Grants",
+    "operationId": "get_promotionservice_promotions_grants"
+  },
+  {
+    "sourceId": "268b8d34-031d-4699-9f18-6a5376c199aa",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Grants",
+    "name": "Update Grant",
+    "operationId": "put_promotionservice_promotions_grant"
+  },
+  {
+    "sourceId": "0be74c5e-132f-499a-a3d2-0bb33a6e7c43",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Counters",
+    "name": "Create Counter",
+    "operationId": "post_promotionservice_promotions_counter"
+  },
+  {
+    "sourceId": "af285793-c3e4-4bf4-80e4-37309ca1ea3a",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Counters",
+    "name": "Get Specific Counter",
+    "operationId": "get_promotionservice_promotions_counters_by_countercode"
+  },
+  {
+    "sourceId": "aa71f1b7-193e-4dff-bf63-e8014bf7daf2",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Counters",
+    "name": "Get list of Counters",
+    "operationId": "get_promotionservice_promotions_counters"
+  },
+  {
+    "sourceId": "72582e3e-9439-40ea-b9ab-449c17804d50",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Counters",
+    "name": "Update Counter",
+    "operationId": "put_promotionservice_promotions_counter"
+  },
+  {
+    "sourceId": "b2c59f32-137a-4e1e-afac-f5258ce93f81",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Trials",
+    "name": "Create Trial",
+    "operationId": "post_promotionservice_promotions_trial"
+  },
+  {
+    "sourceId": "5c5d0b52-7893-497d-9792-d06124f59266",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Trials",
+    "name": "Get Trial",
+    "operationId": "get_promotionservice_promotions_trials_by_trialcode"
+  },
+  {
+    "sourceId": "8bc6189b-d2dd-4f2d-b041-a07a5b2f14a0",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Trials",
+    "name": "Get list of Trials",
+    "operationId": "get_promotionservice_promotions_trials"
+  },
+  {
+    "sourceId": "c21779d8-c0ac-45a2-ab71-e224b4295e7f",
+    "system": "bss",
+    "folder": "Pricing/Promotions/Trials",
+    "name": "Update Trial",
+    "operationId": "put_promotionservice_promotions_trials_by_trialcode"
+  },
+  {
+    "sourceId": "a04c3d4f-8a25-49ff-ad51-2daa1b458e02",
+    "system": "bss",
+    "folder": "Resell/Create Resell Template",
+    "name": "Create Resell Template",
+    "operationId": "post_productservice_products_reselltemplate"
+  },
+  {
+    "sourceId": "e35888c9-db65-41ac-8d15-695a94efe170",
+    "system": "bss",
+    "folder": "Resell/Create Resell Template",
+    "name": "Create Resell Template - Success",
+    "operationId": "post_productservice_products_reselltemplate"
+  },
+  {
+    "sourceId": "5a7f90fb-4f4f-4803-9234-6ae8628abcc4",
+    "system": "bss",
+    "folder": "Resell/Create Resell Template",
+    "name": "Create Resell Template - Failure",
+    "operationId": "post_productservice_products_reselltemplate"
+  },
+  {
+    "sourceId": "04cdd3d5-5c62-4c76-9d93-c3982c0177cc",
+    "system": "bss",
+    "folder": "Resell/Update Resell Template",
+    "name": "Update Resell Template",
+    "operationId": "put_productservice_products_reselltemplate"
+  },
+  {
+    "sourceId": "5da344e0-0c48-4afc-bf15-ad332a140567",
+    "system": "bss",
+    "folder": "Resell/Update Resell Template",
+    "name": "Update Resell Template - Success",
+    "operationId": "put_productservice_products_reselltemplate"
+  },
+  {
+    "sourceId": "0c59f4f7-870e-49e7-a193-97d8061baada",
+    "system": "bss",
+    "folder": "Resell/Update Resell Template",
+    "name": "Update Resell Template - Failure",
+    "operationId": "put_productservice_products_reselltemplate"
+  },
+  {
+    "sourceId": "51d5fb5c-8bb3-47fe-b5b3-0630ec53dbd1",
+    "system": "bss",
+    "folder": "Resell/Get Resell Templates",
+    "name": "Get Resell Templates",
+    "operationId": "get_productservice_products_reselltemplate_by_template_name"
+  },
+  {
+    "sourceId": "7ea9cd9a-118c-4689-ae8c-562113358271",
+    "system": "bss",
+    "folder": "Resell/Get Resell Templates",
+    "name": "Get Resell Templates - Success",
+    "operationId": "get_productservice_products_reselltemplate_by_template_name"
+  },
+  {
+    "sourceId": "e526146e-fd13-4701-bd18-863a75511cb2",
+    "system": "bss",
+    "folder": "Resell/Get Resell Templates",
+    "name": "Get Resell Templates - Failure",
+    "operationId": "get_productservice_products_reselltemplate_by_template_name"
+  },
+  {
+    "sourceId": "4d27ac29-c9cf-4109-bc20-04c347ac74c8",
+    "system": "bss",
+    "folder": "Resell/Fetch All Resource Types",
+    "name": "Fetch all Resource type",
+    "operationId": "get_promotionservice_promotions_resourcetypes"
+  },
+  {
+    "sourceId": "0544cfd3-5cc1-4eea-82f0-4bfba914db07",
+    "system": "bss",
+    "folder": "Resell/Resell a Template",
+    "name": "Resell a Template",
+    "operationId": "post_productservice_resell"
+  },
+  {
+    "sourceId": "227ed2ca-13a1-4af1-b5f2-f5356d7a9dc5",
+    "system": "bss",
+    "folder": "Resell/Resell a Template",
+    "name": "Resell a Template - Success",
+    "operationId": "post_productservice_resell"
+  },
+  {
+    "sourceId": "326be8d8-b37c-41ec-acc6-d1486d297016",
+    "system": "bss",
+    "folder": "Resell/Resell a Template",
+    "name": "Resell a Template - Failure",
+    "operationId": "post_productservice_resell"
+  },
+  {
+    "sourceId": "5d06a730-8ae7-4d3a-8c3c-4deac394aba3",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Create Subscriber",
+    "operationId": "post_subscriberservice_subscriber"
+  },
+  {
+    "sourceId": "a2b6260f-a846-4292-8b44-3d37be20aaea",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Get Subscriber Details",
+    "operationId": "get_subscriberservice_subscribers_by_accountnumber"
+  },
+  {
+    "sourceId": "26af84e1-fb83-4cdd-b540-c659dc5ad4f0",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Search Subscriber",
+    "operationId": "get_subscriberservice_subscribers"
+  },
+  {
+    "sourceId": "cd04c98c-4f06-43e8-b397-6259a70a0800",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Get Subscriber List",
+    "operationId": "get_subscriberservice_subscribers"
+  },
+  {
+    "sourceId": "0d21cd83-a757-41cb-9a18-cf0a1f14e482",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Update a Subscriber",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber"
+  },
+  {
+    "sourceId": "ec0deed3-655e-4554-96f0-1475c1a5bcff",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Close Subscriber",
+    "operationId": "delete_subscriberservice_subscribers_by_accountnumber"
+  },
+  {
+    "sourceId": "2e55bc1a-1f61-41f5-acc2-87c55c72044a",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Reopen Subscriber",
+    "operationId": "post_subscriberservice_subscribers_reopen_by_accountnumber"
+  },
+  {
+    "sourceId": "6b28f775-0550-42b0-8430-62b45c66f334",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Suspend Subscriber",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_suspend"
+  },
+  {
+    "sourceId": "23fb4e2a-1928-46a5-a2af-7e16f6c5782f",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Resume Subscriber",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_resume"
+  },
+  {
+    "sourceId": "160ab49b-bd3e-487c-935d-a7c0a837b491",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Get Subscriber Document",
+    "operationId": "get_subscriberservice_subscribers_by_accountnumber_documents"
+  },
+  {
+    "sourceId": "c566c5c4-1308-414c-b63d-1e0c0aaa4c6c",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Get Account Balance",
+    "operationId": "get_subscriberservice_subscribers_by_accountnumber_balance"
+  },
+  {
+    "sourceId": "495e1e30-84ce-4b3a-8ee4-bda7754c32db",
+    "system": "bss",
+    "folder": "Customer Management/Subscriber",
+    "name": "Get Subscriptions For Account",
+    "operationId": "get_subscriberservice_subscribers_by_account_number_subscriptions"
+  },
+  {
+    "sourceId": "a3dd5d21-2b1e-4036-8df0-4f1db1b7bc51",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Create Lead",
+    "operationId": "post_subscriberservice_lead"
+  },
+  {
+    "sourceId": "6a239089-8a56-4982-858e-ae3f145fb380",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Get Lead",
+    "operationId": "get_subscriberservice_leads_by_accountnumber"
+  },
+  {
+    "sourceId": "3b1861b5-0b87-4a67-9ee1-b7d236539721",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Search Lead",
+    "operationId": "get_subscriberservice_leads"
+  },
+  {
+    "sourceId": "ea0fac6c-c9df-45c0-9abd-d35e3d58a2af",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Update Lead",
+    "operationId": "put_subscriberservice_leads_by_accountnumber"
+  },
+  {
+    "sourceId": "90dfdaae-04d6-419a-a93e-b2cc1bc3a31a",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Close Lead",
+    "operationId": "delete_subscriberservice_subscribers_by_accountnumber"
+  },
+  {
+    "sourceId": "12241a25-93e9-4e97-83d3-fbac3fcacf80",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Reopen Lead",
+    "operationId": "post_subscriberservice_subscribers_reopen_by_accountnumber"
+  },
+  {
+    "sourceId": "e0bacf2f-e4bf-4027-8412-9de505ed0e62",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Suspend Lead",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_suspend"
+  },
+  {
+    "sourceId": "ba477d40-bc5c-416c-8da4-6cbd08055394",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Resume Lead",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_resume"
+  },
+  {
+    "sourceId": "e00aa416-1f68-47c6-8591-1f7ce1b9fe7b",
+    "system": "bss",
+    "folder": "Customer Management/Lead",
+    "name": "Convert Lead To Subscriber",
+    "operationId": "post_subscriberservice_subscribers_by_accountnumber_leadtosubscriber"
+  },
+  {
+    "sourceId": "24a5d12c-dce6-4d3b-a7d4-137047c87527",
+    "system": "bss",
+    "folder": "Partner Management/Partners",
+    "name": "Create Partner",
+    "operationId": "post_partnerservice_partners"
+  },
+  {
+    "sourceId": "40170c9c-df08-41ad-8384-4ba2abaf8a31",
+    "system": "bss",
+    "folder": "Partner Management/Partners",
+    "name": "Get Partner",
+    "operationId": "get_partnerservice_partners_by_accountnumber"
+  },
+  {
+    "sourceId": "73208cb5-88a3-4bda-96ed-e97a4591e8a6",
+    "system": "bss",
+    "folder": "Partner Management/Partners",
+    "name": "Update Partner",
+    "operationId": "put_partnerservice_partners"
+  },
+  {
+    "sourceId": "b9ec53f3-fdb5-4182-8a84-9b25bcf49b40",
+    "system": "bss",
+    "folder": "Partner Management/Partners",
+    "name": "Delete Contact",
+    "operationId": "put_partnerservice_channel_deletecontacts_by_accountnumber"
+  },
+  {
+    "sourceId": "fff8ba9b-1788-4671-986c-4cf014a70ee8",
+    "system": "bss",
+    "folder": "Partner Management/Partners",
+    "name": "Suspend Partner",
+    "operationId": "put_partnerservice_partners_by_accountnumber_suspend"
+  },
+  {
+    "sourceId": "4390786a-517a-493e-82b2-f74c19214f68",
+    "system": "bss",
+    "folder": "Partner Management/Partners",
+    "name": "Resume Partner",
+    "operationId": "put_partnerservice_partners_by_accountnumber_resume"
+  },
+  {
+    "sourceId": "55ec5e8f-1bda-44c0-a41c-b50032955126",
+    "system": "bss",
+    "folder": "Partner Management/Partners",
+    "name": "Close Partner",
+    "operationId": "delete_partnerservice_partners_deletepartner_by_accountnumber"
+  },
+  {
+    "sourceId": "970e3b92-aa87-4de5-8b54-656e162d13b0",
+    "system": "bss",
+    "folder": "Partner Management/Agents",
+    "name": "Create Agent",
+    "operationId": "post_partnerservice_partners"
+  },
+  {
+    "sourceId": "0e37bd79-3a60-4c31-bbc8-0cbef5700a01",
+    "system": "bss",
+    "folder": "Partner Management/Agents",
+    "name": "Get Agent",
+    "operationId": "get_partnerservice_partners_by_accountnumber"
+  },
+  {
+    "sourceId": "d22e1288-3ca4-4e3f-88f0-b669393eabf0",
+    "system": "bss",
+    "folder": "Partner Management/Agents",
+    "name": "Delete Contact",
+    "operationId": "put_partnerservice_channel_deletecontacts_by_accountnumber"
+  },
+  {
+    "sourceId": "08950b2c-3bd9-4618-b909-4480d426d3ef",
+    "system": "bss",
+    "folder": "Partner Management/Agents",
+    "name": "Update Agent",
+    "operationId": "put_partnerservice_partners"
+  },
+  {
+    "sourceId": "f46524d5-cbfb-47ed-81c1-cc2319bbc4ba",
+    "system": "bss",
+    "folder": "Partner Management/Agents",
+    "name": "Close Agent",
+    "operationId": "delete_partnerservice_partners_by_accountnumber"
+  },
+  {
+    "sourceId": "e77b40ec-65d9-4e68-8909-23f956c46d44",
+    "system": "bss",
+    "folder": "Partner Management/Vendors",
+    "name": "Create Vendor",
+    "operationId": "post_partnerservice_vendor"
+  },
+  {
+    "sourceId": "fb8d6949-ea25-4ccb-b8e7-9bc979147703",
+    "system": "bss",
+    "folder": "Partner Management/Vendors",
+    "name": "Get Vendor",
+    "operationId": "get_partnerservice_vendor_by_accountnumber"
+  },
+  {
+    "sourceId": "b1f1924a-754a-4295-86ce-eabdb9ef7eb8",
+    "system": "bss",
+    "folder": "Partner Management/Vendors",
+    "name": "Update Vendor",
+    "operationId": "put_partnerservice_vendor"
+  },
+  {
+    "sourceId": "025a7353-e5b7-4b26-a031-b96a790c8a61",
+    "system": "bss",
+    "folder": "Orders/Order/Place order",
+    "name": "Create Order",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "862b8be5-7a21-4144-a6dc-7fe22ea3e17f",
+    "system": "bss",
+    "folder": "Orders/Order/Place order",
+    "name": "Override",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "7fdabb6a-3111-4b10-9566-057275c1d19e",
+    "system": "bss",
+    "folder": "Orders/Order/Place order",
+    "name": "Attributes",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "620402b6-4b9c-451f-beec-6e453eae51a4",
+    "system": "bss",
+    "folder": "Orders/Order/Place order",
+    "name": "Term",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "1a864563-ed71-4633-9bfd-9fc6daaa4e67",
+    "system": "bss",
+    "folder": "Orders/Order/Place order",
+    "name": "Validate order",
+    "operationId": "post_orderservice_order_validate"
+  },
+  {
+    "sourceId": "13b74a78-8c0e-4e19-ba12-705dbc2e1c0c",
+    "system": "bss",
+    "folder": "Orders/Order/Place order",
+    "name": "Activate order",
+    "operationId": "put_orderservice_orders_by_ordernumber_activate"
+  },
+  {
+    "sourceId": "4a62fb1f-efd5-42a6-9b31-18586cb7147f",
+    "system": "bss",
+    "folder": "Orders/Order/Modify order",
+    "name": "Modify Subscription",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "6ae37c25-e2e7-493b-a537-b0f8c86abcf6",
+    "system": "bss",
+    "folder": "Orders/Order/Modify order",
+    "name": "Rectify order",
+    "operationId": "put_orderservice_orders_rerate"
+  },
+  {
+    "sourceId": "8dbee21c-d750-4d49-bdda-46599de50029",
+    "system": "bss",
+    "folder": "Orders/Order/Get order",
+    "name": "Get Order",
+    "operationId": "get_orderservice_orders_by_order_number"
+  },
+  {
+    "sourceId": "611533b0-243e-4b0f-b00e-d3a5e4d75dae",
+    "system": "bss",
+    "folder": "Orders/Quote",
+    "name": "Create Quote",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "f7e17237-5142-4558-bd47-e43738c32769",
+    "system": "bss",
+    "folder": "Orders/Quote",
+    "name": "Update Quote",
+    "operationId": "put_orderservice_orders_by_ordernumber"
+  },
+  {
+    "sourceId": "16d45664-2a16-468b-aad6-ec86b50fcc00",
+    "system": "bss",
+    "folder": "Orders/Quote",
+    "name": "Get Quote",
+    "operationId": "get_orderservice_orders_by_order_number"
+  },
+  {
+    "sourceId": "d3c73e9c-22d1-456c-b345-6442ac29d254",
+    "system": "bss",
+    "folder": "Orders/Draft",
+    "name": "Create Draft",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "b04955f7-5e32-4a2e-b165-fd34223b47d0",
+    "system": "bss",
+    "folder": "Orders/Draft",
+    "name": "Get Draft",
+    "operationId": "get_orderservice_orders_by_order_number"
+  },
+  {
+    "sourceId": "02b078f4-a3c9-445c-aaca-127d08781130",
+    "system": "bss",
+    "folder": "Subscription/Place an Order",
+    "name": "Place an order with single Price Plan",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "273f753c-d60d-4b8b-8916-55d022b4ca9d",
+    "system": "bss",
+    "folder": "Subscription/Place an Order",
+    "name": "Place an order by providing a flexible discount",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "c184bce5-e48d-47a6-bb3d-e660eb065832",
+    "system": "bss",
+    "folder": "Subscription/Place an Order",
+    "name": "Place an order for a bundle",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "6b10d8a3-25ba-446d-b2a9-1cdb341c26d3",
+    "system": "bss",
+    "folder": "Subscription/Place an Order",
+    "name": "Place an order for a bundle by providing the subscription identifiers for the price plans",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "0188cb3d-2a6b-44c8-b132-9e68021ede90",
+    "system": "bss",
+    "folder": "Subscription/Place an Order",
+    "name": "Place an order for multiple price plans",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "4595fb68-5e41-4d83-89cd-21aa7bcfeece",
+    "system": "bss",
+    "folder": "Subscription/Search an Order",
+    "name": "Search order",
+    "operationId": "get_orderservice_orders"
+  },
+  {
+    "sourceId": "2ba10825-153c-4443-bf44-3a464282c48f",
+    "system": "bss",
+    "folder": "Subscription/Search an Order",
+    "name": "Search order using order number",
+    "operationId": "get_orderservice_orders_by_order_number"
+  },
+  {
+    "sourceId": "4aad70c9-cb03-4e21-ad04-85a51051c880",
+    "system": "bss",
+    "folder": "Subscription/Search an Order",
+    "name": "Search the Order using various parameters",
+    "operationId": "get_orderservice_orders"
+  },
+  {
+    "sourceId": "64b1e765-a150-4061-8393-a6b663d9f5bb",
+    "system": "bss",
+    "folder": "Subscription/Search an Order",
+    "name": "Get Subscriptions For Account",
+    "operationId": "get_subscriberservice_subscribers_by_account_number_subscriptions"
+  },
+  {
+    "sourceId": "e9875e1a-5f39-492d-8c5e-e67b6a84974e",
+    "system": "bss",
+    "folder": "Subscription/Operation on Subscription",
+    "name": "Subscription Cancellation",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "5d071b33-d56a-4503-bb7f-26899639c5aa",
+    "system": "bss",
+    "folder": "Subscription/Operation on Subscription",
+    "name": "Purchase an add-on product for an existing subscription.",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "3bf2406d-63aa-4357-a06e-aa0cf9f37872",
+    "system": "bss",
+    "folder": "Subscription/Operation on Subscription",
+    "name": "Place an order to switch price plans of an existing subscription.",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "d282d858-9074-4c81-86f4-9e1787a65eaa",
+    "system": "bss",
+    "folder": "Subscription/Operation on Subscription",
+    "name": "Increase the quantity of a subscription.",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "8e33d149-5c52-4d6c-be83-42999d3a013f",
+    "system": "bss",
+    "folder": "Subscription/Operation on Subscription",
+    "name": "Delete Transaction",
+    "operationId": "delete_subscriberservice_subscribers_by_accountnumber_bills_by_billnumber_transactions"
+  },
+  {
+    "sourceId": "78d3b74b-db17-46d4-915c-39b8d1c37c18",
+    "system": "bss",
+    "folder": "Subscription/Validate an Order",
+    "name": "Validate an order by providing minimum parameters.",
+    "operationId": "post_orderservice_order_validate"
+  },
+  {
+    "sourceId": "08601c2f-39ca-4e20-b906-208f227c50a8",
+    "system": "bss",
+    "folder": "Subscription/Validate an Order",
+    "name": "Validate an order comprising of valid values for the Override Settlement Rule Array.",
+    "operationId": "post_orderservice_order_validate"
+  },
+  {
+    "sourceId": "1899b539-4804-4abc-ab11-1b1fe43aa081",
+    "system": "bss",
+    "folder": "Subscription/Provisioning Attributes",
+    "name": "Swap Provisioning Attributes",
+    "operationId": "put_subscriberservice_subscribers_subscriptions_swapprovisioningattributes"
+  },
+  {
+    "sourceId": "1c11e60d-3154-49e3-a2f4-f15b1b1f0866",
+    "system": "bss",
+    "folder": "Subscription/Provisioning Attributes",
+    "name": "Swap addon attribute values",
+    "operationId": "put_subscriberservice_subscribers_subscriptions_swapprovisioningattributes"
+  },
+  {
+    "sourceId": "513e20ed-c13a-4e59-990b-095a95fed2d2",
+    "system": "bss",
+    "folder": "Subscription/Provisioning Attributes",
+    "name": "Swap Bundle attribute values",
+    "operationId": "put_subscriberservice_subscribers_subscriptions_swapprovisioningattributes"
+  },
+  {
+    "sourceId": "9010a4b3-f882-4210-9b10-70944090ac06",
+    "system": "bss",
+    "folder": "Subscription/Provisioning Attributes",
+    "name": "Modifying Provisioning attribute for Base subscription",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_subscriptions_modifyprovisioningattributes"
+  },
+  {
+    "sourceId": "73bb7ae6-47b0-4e7a-9ade-bffcdb61aed8",
+    "system": "bss",
+    "folder": "Subscription/Provisioning Attributes",
+    "name": "Modifying provisioning attributes for the bundle",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_subscriptions_modifyprovisioningattributes"
+  },
+  {
+    "sourceId": "62a535b7-fe32-49c8-b53b-76c6c0aef2c3",
+    "system": "bss",
+    "folder": "Subscription/Provisioning Attributes",
+    "name": "Deleting the provisioning attribute, where an add-on product is associated with the product",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_subscriptions_modifyprovisioningattributes"
+  },
+  {
+    "sourceId": "08d2638f-5d49-44eb-8a0b-93e91fd32126",
+    "system": "bss",
+    "folder": "Subscription/Provisioning Attributes",
+    "name": "Verifying the provisioning request with verify mode as true",
+    "operationId": "put_subscriberservice_subscribers_by_accountnumber_subscriptions_modifyprovisioningattributes"
+  },
+  {
+    "sourceId": "55d7f200-3daa-4472-a682-8d9327ac1835",
+    "system": "bss",
+    "folder": "Subscription/Quote Operations",
+    "name": "Convert Quote to Order",
+    "operationId": "put_orderservice_orders_by_ordernumber"
+  },
+  {
+    "sourceId": "520b592e-0cd3-4ff7-8076-04ec398ef3be",
+    "system": "bss",
+    "folder": "Subscription/Quote Operations",
+    "name": "Discard the Quote",
+    "operationId": "put_orderservice_orders_by_ordernumber"
+  },
+  {
+    "sourceId": "37a732e9-bc1d-4e77-8019-309a4be3125e",
+    "system": "bss",
+    "folder": "Subscription/Quote Operations",
+    "name": "Create a Quote",
+    "operationId": "post_orderservice_order"
+  },
+  {
+    "sourceId": "5f97f654-09f8-482e-8b16-617099235d1f",
+    "system": "bss",
+    "folder": "Rate a Usage Subscription",
+    "name": "Rate a Usage Subscription",
+    "operationId": "post_utilityservice_transactions"
+  },
+  {
+    "sourceId": "63c9cd0a-27a8-4b9a-b6a6-ce9637ef1629",
+    "system": "bss",
+    "folder": "Rate a Usage Subscription",
+    "name": "Import CDR file",
+    "operationId": "post_utilityservice_custom_transactions"
+  },
+  {
+    "sourceId": "b5c4511d-dc03-4fea-a128-072b16dfc40d",
+    "system": "bss",
+    "folder": "Billing/Invoice/Generate Invoice",
+    "name": "All transactions",
+    "operationId": "post_subscriberservice_subscribers_by_accountnumber_bill"
+  },
+  {
+    "sourceId": "635b0014-9d69-4dc0-b3b8-835d42581f95",
+    "system": "bss",
+    "folder": "Billing/Invoice/Generate Invoice",
+    "name": "Selected transaction",
+    "operationId": "post_billingservice_transactionlevelbillnow"
+  },
+  {
+    "sourceId": "c3b7331b-5c68-44ce-bb60-19eb35bb27be",
+    "system": "bss",
+    "folder": "Billing/Invoice/Get Invoice",
+    "name": "Get list of Invoices",
+    "operationId": "get_invoiceservice_invoices"
+  },
+  {
+    "sourceId": "014465d2-ecac-4549-8875-d0ea66fc36a5",
+    "system": "bss",
+    "folder": "Billing/Invoice/Get Invoice",
+    "name": "Get invoice formatted data",
+    "operationId": "get_invoiceservice_invoices_by_invoicenumber"
+  },
+  {
+    "sourceId": "20ee2573-a2d4-4252-85e2-6602a18b99a6",
+    "system": "bss",
+    "folder": "Billing/Invoice/Modify Invoice",
+    "name": "Rectify Invoice",
+    "operationId": "put_invoiceservice_invoices_by_invoicenumber_modify"
+  },
+  {
+    "sourceId": "d18e4d2f-186f-481b-9453-37b2f961ae86",
+    "system": "bss",
+    "folder": "Billing/Invoice/Modify Invoice",
+    "name": "Regenerate Invoice",
+    "operationId": "put_invoiceservice_invoices_by_invoicenumber_modify"
+  },
+  {
+    "sourceId": "8acca009-319e-4084-b744-2184328c8e4e",
+    "system": "bss",
+    "folder": "Billing/Invoice/Modify Invoice",
+    "name": "Reprint Invoice",
+    "operationId": "put_invoiceservice_invoices_by_invoicenumber_modify"
+  },
+  {
+    "sourceId": "ad467eb9-f6a5-4ae0-836c-a186ba2d168e",
+    "system": "bss",
+    "folder": "Transactions/Usage Export",
+    "name": "Export Usage Transaction",
+    "operationId": "post_utilityservice_export_usage"
+  },
+  {
+    "sourceId": "be88870e-b5be-4cb4-b090-8bb6e5ffcbcf",
+    "system": "bss",
+    "folder": "Payments/Make Payment",
+    "name": "Make a Payment - Parameter Info",
+    "operationId": "post_paymentservice_payment"
+  },
+  {
+    "sourceId": "8d1040bc-01ee-42e1-b0e8-2931b58ecdcd",
+    "system": "bss",
+    "folder": "Payments/Search Payment",
+    "name": "Search Payment - Parameter Info",
+    "operationId": "get_paymentservice_payments"
+  },
+  {
+    "sourceId": "12120d3a-a52d-4aec-8c01-08085f76c28f",
+    "system": "bss",
+    "folder": "Payments/Search Payment",
+    "name": "Fetch Payment Receipt for Specific Subscriber",
+    "operationId": "get_paymentservice_payments_by_accountnumber"
+  },
+  {
+    "sourceId": "9cd2f21c-83e2-4871-8c3a-1a7456f8a4d1",
+    "system": "bss",
+    "folder": "Payments/Search Payment",
+    "name": "Payment Details by Receipt Number",
+    "operationId": "get_paymentservice_payments"
+  },
+  {
+    "sourceId": "7a49037d-2f39-4565-94a6-962b0f94d4f4",
+    "system": "bss",
+    "folder": "Payments/Delete Payment Profile",
+    "name": "Delete Payment Profile",
+    "operationId": "delete_paymentservice_payment_by_accountnumber_payinfo__paymentprofileid_"
+  },
+  {
+    "sourceId": "4899feb3-d5e2-4466-98f3-7bb5916f34a3",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Create Ticket",
+    "operationId": "post_ticketmanagementservice_ticket"
+  },
+  {
+    "sourceId": "9854e196-963e-4c82-a993-84a42c99c198",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Edit Ticket",
+    "operationId": "post_ticketmanagementservice_ticket"
+  },
+  {
+    "sourceId": "adccf2ca-b759-437d-aa04-fa09ac0099da",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Get Ticket",
+    "operationId": "get_ticketmanagementservice_tickets_by_ticketnumber"
+  },
+  {
+    "sourceId": "59b4df25-919e-42c4-ac18-f1df838edca7",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Update Ticket",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "2ad1a48b-919a-413e-abda-1aaa31de117e",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Bulk Update Tickets",
+    "operationId": "put_ticketmanagementservice_tickets"
+  },
+  {
+    "sourceId": "c8eb4de3-2621-4dea-84d1-dfd12597e483",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Get Ticket History",
+    "operationId": "get_ticketmanagementservice_searchtickethistory"
+  },
+  {
+    "sourceId": "829e683c-5e32-48f0-bdca-f75cdd8d409c",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Create Timelog",
+    "operationId": "post_ticketmanagementservice_ticket"
+  },
+  {
+    "sourceId": "3a86fe73-2baa-44fe-a22a-fb454ae85a5e",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Delete Timelog",
+    "operationId": "post_ticketmanagementservice_ticket"
+  },
+  {
+    "sourceId": "b15795ab-ddd9-4ee1-92c2-92c38900807b",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Update Timelog",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "bb90b846-71c6-45cd-865e-b11b89b76389",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Ticket Watcher",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "312fc706-6e42-4c1d-9037-6aff9f41cc3c",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Ticket Add-on",
+    "operationId": "post_ticketmanagementservice_ticket"
+  },
+  {
+    "sourceId": "fb18af05-31c0-4c67-8a9a-b71c2c957407",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Ticket Associate Add-on",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "5a2fd65e-4bc5-475a-915b-9f461eca8091",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Dissociate Add-on",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "6d872441-3554-4b0e-b8a5-27c4275dbdf1",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Merge Ticket",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "c00af974-f79c-4fbf-b15f-ee4cb78e423a",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Add Ticket Tag",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "e34ffc2d-4db8-4b2b-b100-08c7749d655d",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Remove Ticket Tag",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "7ef3baa6-2f3e-4d6a-b147-75ee15234757",
+    "system": "bss",
+    "folder": "Service Desk/Ticket",
+    "name": "Get Ticket Tags",
+    "operationId": "get_ticketmanagementservice_searchtickettags"
+  },
+  {
+    "sourceId": "6c14f698-d078-4405-8677-bfb3689347e7",
+    "system": "bss",
+    "folder": "Service Desk/Ticket template",
+    "name": "Create Ticket Template",
+    "operationId": "post_ticketmanagementservice_tickettemplate"
+  },
+  {
+    "sourceId": "95979c7d-76c3-4772-a7ab-7d6026442eb2",
+    "system": "bss",
+    "folder": "Service Desk/Ticket template",
+    "name": "Get Template Names",
+    "operationId": "get_ticketmanagementservice_tickettemplatenames"
+  },
+  {
+    "sourceId": "a8ac50e8-b9be-4b70-873b-9d8d78d180af",
+    "system": "bss",
+    "folder": "Service Desk/Ticket template",
+    "name": "Update Ticket Template",
+    "operationId": "put_ticketmanagementservice_tickettemplates"
+  },
+  {
+    "sourceId": "63da70fd-e0ba-4c8d-8771-41b93981a384",
+    "system": "bss",
+    "folder": "Service Desk/Ticket template",
+    "name": "Delete Ticket Template",
+    "operationId": "delete_ticketmanagementservice_tickettemplates_by_templatename"
+  },
+  {
+    "sourceId": "a972f668-6f85-40c0-a492-f96ab6b1558a",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Comment",
+    "name": "Create Comment",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "d9823437-fbb7-4b4e-9139-01f8c96d122e",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Comment",
+    "name": "Edit Comment",
+    "operationId": "put_ticketmanagementservice_tickets_by_ticketid"
+  },
+  {
+    "sourceId": "88cf3e18-02c1-4856-acb9-1e90721b961a",
+    "system": "bss",
+    "folder": "Service Desk/Organization Chart",
+    "name": "Create Department",
+    "operationId": "post_ticketmanagementservice_department"
+  },
+  {
+    "sourceId": "e4b80a9d-b26c-4a90-b68c-fb288b9c4864",
+    "system": "bss",
+    "folder": "Service Desk/Organization Chart",
+    "name": "Get Department",
+    "operationId": "get_ticketmanagementservice_searchdepartments"
+  },
+  {
+    "sourceId": "38f20914-c632-4f09-8e65-8a922599a1d5",
+    "system": "bss",
+    "folder": "Service Desk/Organization Chart",
+    "name": "Delete Department",
+    "operationId": "delete_ticketmanagementservice_departments_by_departmentid"
+  },
+  {
+    "sourceId": "f68e62a3-0a40-45a7-a03d-651577bfb97e",
+    "system": "bss",
+    "folder": "Service Desk/Organization Chart",
+    "name": "Update Department",
+    "operationId": "put_ticketmanagementservice_departments"
+  },
+  {
+    "sourceId": "4545b4a2-6856-4180-a748-601b7ca83d03",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Create Incident Type",
+    "operationId": "post_commonservice_customlistswithhierarchy"
+  },
+  {
+    "sourceId": "7a9b85c8-df4c-4ee7-bf6f-eb094679b8bf",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Get Incident Types",
+    "operationId": "get_ticketmanagementservice_getincidenttypes"
+  },
+  {
+    "sourceId": "38e6f451-49b7-455a-8ca9-d3f96be6b774",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Delete Incident Type",
+    "operationId": "delete_ticketmanagementservice_customlist_by_incidenttypeid"
+  },
+  {
+    "sourceId": "2306d439-b98a-40f8-8b3b-d84bc8a83671",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Create Incident Subtype",
+    "operationId": "post_commonservice_customlistswithhierarchy"
+  },
+  {
+    "sourceId": "6c2a095c-e58f-4b9b-8cdb-9006a17f4ad6",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Get Incident Subtypes",
+    "operationId": "get_ticketmanagementservice_getincidentsubtypes_by_incidenttypeid"
+  },
+  {
+    "sourceId": "cd2c9ecc-602e-492c-b26d-de67c07a2040",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Delete Incident Subtype",
+    "operationId": "delete_ticketmanagementservice_customlist_by_incidenttypeid"
+  },
+  {
+    "sourceId": "35a1b941-7c5e-4837-b787-c3adb29673db",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Create Classification",
+    "operationId": "post_ticketmanagementservice_ticketclassifications"
+  },
+  {
+    "sourceId": "d5cf2eeb-1c8a-4c44-8b15-d1a7f1749506",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Update Classification",
+    "operationId": "put_ticketmanagementservice_ticketclassifications"
+  },
+  {
+    "sourceId": "b32e5beb-650c-4171-8f50-5e223ac36cb7",
+    "system": "bss",
+    "folder": "Service Desk/Ticket Classification",
+    "name": "Get Ticket Classifications",
+    "operationId": "get_ticketmanagementservice_searchticketclassifications"
+  },
+  {
+    "sourceId": "5a546d7e-59f5-4fc8-a904-7eab85d65f9f",
+    "system": "bss",
+    "folder": "Service Desk/Response Template",
+    "name": "Create Response Template",
+    "operationId": "post_ticketmanagementservice_ticketresponsetemplate"
+  },
+  {
+    "sourceId": "8705e208-94bb-4433-a9bd-584f4672d517",
+    "system": "bss",
+    "folder": "Service Desk/Response Template",
+    "name": "Delete Response Template",
+    "operationId": "delete_ticketmanagementservice_ticketresponsetemplates_by_responseid"
+  },
+  {
+    "sourceId": "18a61929-61db-4451-983f-dfd4520e1950",
+    "system": "bss",
+    "folder": "Service Desk/Response Template",
+    "name": "Get Response Template",
+    "operationId": "get_ticketmanagementservice_ticketresponsetemplates"
+  },
+  {
+    "sourceId": "6497be24-5d09-413a-abd8-7ee7126d8114",
+    "system": "bss",
+    "folder": "Service Desk/Response Template",
+    "name": "Edit Response Template",
+    "operationId": "put_ticketmanagementservice_ticketresponsetemplates_by_templateid"
+  },
+  {
+    "sourceId": "f237996f-3fd6-48c8-bb05-306b1462ab6a",
+    "system": "bss",
+    "folder": "Rules/Service Desk Rule/Update Service Desk Rule",
+    "name": "Update Rule",
+    "operationId": "put_ruleservice_rules"
+  },
+  {
+    "sourceId": "5b35c077-4161-48c0-9820-4dc39521db21",
+    "system": "bss",
+    "folder": "Rules/Service Desk Rule/Delete Service Desk Rule",
+    "name": "Delete Rule",
+    "operationId": "delete_ruleservice_rules_by_contextname_by_rulename"
+  },
+  {
+    "sourceId": "88852439-4a63-41af-921f-2658059c3b84",
+    "system": "bss",
+    "folder": "Rules/Service Desk Rule/Search a Rule",
+    "name": "Search ticket Rule",
+    "operationId": "get_ruleservice_rules_by_contextname_by_rulename"
+  },
+  {
+    "sourceId": "be6edddb-a0b5-4cb2-833e-3b0d5e8f968f",
+    "system": "bss",
+    "folder": "Rules/Service Desk Rule/Create Rule",
+    "name": "Create ticket Rule",
+    "operationId": "post_ruleservice_rules"
+  },
+  {
+    "sourceId": "3962fbd5-5e38-4f6a-8764-0b607e140bf8",
+    "system": "bss",
+    "folder": "Rules/Discount Rule",
+    "name": "Create Discount Rule",
+    "operationId": "post_ruleservice_rules_discount"
+  },
+  {
+    "sourceId": "b0066e01-4ea2-4737-98a5-42d7a0fbc7d2",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Purchase Rule",
+    "name": "Subscription Purchase Rule",
+    "operationId": "post_ruleservice_rules_ordervalidation"
+  },
+  {
+    "sourceId": "62e5f94f-826b-402a-8197-40f48f7e9661",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Purchase Rule",
+    "name": "Update Subscription Purchase Rule",
+    "operationId": "put_ruleservice_rules_ordervalidation_subscription_purchase"
+  },
+  {
+    "sourceId": "e21b51e1-6a2a-43a2-a488-df5ac2f6a647",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Purchase Rule",
+    "name": "Get Subscription Purchase Rule",
+    "operationId": "get_ruleservice_rules_ordervalidation_subscription_purchase"
+  },
+  {
+    "sourceId": "4435a3ce-0a1c-4ba0-9bb3-92203d14ed86",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Purchase Rule",
+    "name": "Delete Subscription Purchase Rule",
+    "operationId": "delete_ruleservice_rules_ordervalidation_subscription_purchase"
+  },
+  {
+    "sourceId": "da54bdb6-fe5d-4d3b-9674-104dbfee2972",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Price Plan Change Rule",
+    "name": "Subscription Price Plan Change Rule",
+    "operationId": "post_ruleservice_rules_changeplanvalidation"
+  },
+  {
+    "sourceId": "6657bca1-cf3f-4509-9c81-bc83b88cf45d",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Price Plan Change Rule",
+    "name": "Update Subscription Price Plan Change Rule",
+    "operationId": "put_ruleservice_rules_changeplanvalidation_subscription_price_plan_change"
+  },
+  {
+    "sourceId": "c38007e5-e143-4e5a-899a-0fb3a68b8c29",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Price Plan Change Rule",
+    "name": "Get Subscription Price Plan Change Rule",
+    "operationId": "get_ruleservice_rules_changeplanvalidation_subscription_price_plan_change"
+  },
+  {
+    "sourceId": "4badb1e0-6975-4fbc-ab02-3836eb3f9d88",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Price Plan Change Rule",
+    "name": "Delete Subscription Price Plan Change Rule",
+    "operationId": "delete_ruleservice_rules_changeplanvalidation_subscription_price_plan_change"
+  },
+  {
+    "sourceId": "d2a4aa63-7a9e-41a9-94c7-bd7e0c5e358b",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Quantity Change Rule",
+    "name": "Subscription Quantity Change Rule",
+    "operationId": "post_ruleservice_rules_ordervalidation"
+  },
+  {
+    "sourceId": "44b1f61c-b0b8-4038-9f78-dd9345a04439",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Quantity Change Rule",
+    "name": "Update Subscription Quantity Change Rule",
+    "operationId": "put_ruleservice_rules_ordervalidation_subscription_quantity_change"
+  },
+  {
+    "sourceId": "3fc3c740-cf48-4ea1-81aa-f5958bf542d4",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Quantity Change Rule",
+    "name": "Get Subscription Quantity Change Rule",
+    "operationId": "get_ruleservice_rules_ordervalidation_subscription_quantity_change"
+  },
+  {
+    "sourceId": "c47b5001-eac7-44b8-a6d4-877d85a69444",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Quantity Change Rule",
+    "name": "Delete Subscription Quantity Change Rule",
+    "operationId": "delete_ruleservice_rules_ordervalidation_subscription_quantity_change"
+  },
+  {
+    "sourceId": "eb4f6b0f-970b-4046-b7fd-63391abf3dc4",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Cancellation Rule",
+    "name": "Subscription Cancellation Rule",
+    "operationId": "post_ruleservice_rules_ordervalidation"
+  },
+  {
+    "sourceId": "c590edf5-2711-4209-a3f5-9a21d174e61b",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Cancellation Rule",
+    "name": "Update Subscription Cancellation Rule",
+    "operationId": "put_ruleservice_rules_ordervalidation_subscription_cancellation"
+  },
+  {
+    "sourceId": "85b540af-d68d-41d1-a26f-3bbb09e25dc7",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Cancellation Rule",
+    "name": "Get Subscription Cancellation Rule",
+    "operationId": "get_ruleservice_rules_ordervalidation_subscription_cancellation"
+  },
+  {
+    "sourceId": "2fe4349f-6947-4692-bccb-624043820fe9",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Subscription Cancellation Rule",
+    "name": "Delete Subscription Cancellation Rule",
+    "operationId": "delete_ruleservice_rules_ordervalidation_subscription_cancellation"
+  },
+  {
+    "sourceId": "59235368-cb66-4681-8fd9-2bae0dcbdeed",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Suspend Subscription Rule",
+    "name": "Suspend Subscription Rule",
+    "operationId": "post_ruleservice_rules_ordervalidation"
+  },
+  {
+    "sourceId": "8f6c4990-4c44-482a-b731-f4a703cfad18",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Suspend Subscription Rule",
+    "name": "Update the Suspend Subscription Rule",
+    "operationId": "put_ruleservice_rules_ordervalidation_suspend_subscription"
+  },
+  {
+    "sourceId": "170eeda3-5d59-4605-a167-952098049512",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Suspend Subscription Rule",
+    "name": "Get Suspend subscription Rule",
+    "operationId": "get_ruleservice_rules_ordervalidation_by_rule_name"
+  },
+  {
+    "sourceId": "7d9d8796-a2af-4e92-ac31-bbca3bdf54f2",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Suspend Subscription Rule",
+    "name": "Delete Suspend Subscription Rule",
+    "operationId": "delete_ruleservice_rules_ordervalidation_suspend_subscription"
+  },
+  {
+    "sourceId": "eaaa1e51-ff0f-4931-8df8-7ee40c64d718",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Resume Subscription Rule",
+    "name": "Resume Subscription Rule",
+    "operationId": "post_ruleservice_rules_ordervalidation"
+  },
+  {
+    "sourceId": "23ca74df-8f8c-426f-bcc7-98c5e1a94902",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Resume Subscription Rule",
+    "name": "Update the Resume Subscription Rule",
+    "operationId": "put_ruleservice_rules_ordervalidation_resume_subscription"
+  },
+  {
+    "sourceId": "920076e2-3c60-4aa9-a5c6-e23f15d3df2a",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Resume Subscription Rule",
+    "name": "Fetch Resume Subscription Rule",
+    "operationId": "get_ruleservice_rules_ordervalidation_resume_subscription"
+  },
+  {
+    "sourceId": "8337ce76-f5fa-40bf-beab-cd03f4bd9389",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Resume Subscription Rule",
+    "name": "Delete Resume Subscription Rule",
+    "operationId": "delete_ruleservice_rules_ordervalidation_resume_subscription"
+  },
+  {
+    "sourceId": "07f1fe03-f068-434f-9f25-ba49ce9f7335",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Late Fee Rule",
+    "name": "Late Fee Rule",
+    "operationId": "post_ruleservice_rules_latefee"
+  },
+  {
+    "sourceId": "88a98730-a45d-463c-b63a-9a8deab2e7c4",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Late Fee Rule",
+    "name": "Update the Late Fee Rules",
+    "operationId": "put_ruleservice_rules_latefee_late_fee"
+  },
+  {
+    "sourceId": "1dd1612e-a7b1-4909-9aaf-c092c522496d",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Late Fee Rule",
+    "name": "Get the Late Fee Rule",
+    "operationId": "get_ruleservice_rules_latefee_late_fee"
+  },
+  {
+    "sourceId": "2b367153-50a9-4620-8b77-ec01320b93f3",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Late Fee Rule",
+    "name": "Delete the Late Fee Rule",
+    "operationId": "delete_ruleservice_rules_latefee_late_fee"
+  },
+  {
+    "sourceId": "86c1004c-bb6b-44e4-8267-f45c811ae763",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Late Fee Rule",
+    "name": "Partner Late Fee",
+    "operationId": "post_ruleservice_rules_partnerlatefee"
+  },
+  {
+    "sourceId": "526f4d69-2eca-4a9e-bfb4-629ee664a246",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Late Fee Rule",
+    "name": "Update the Partner Late Fee Rule",
+    "operationId": "put_ruleservice_rules_partnerlatefee_partner_late_fee"
+  },
+  {
+    "sourceId": "8f584e74-ca2c-4aed-9cda-4d368605d67c",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Late Fee Rule",
+    "name": "Get the Partner Late Fee Rule",
+    "operationId": "get_ruleservice_rules_partnerlatefee_partner_late_fee"
+  },
+  {
+    "sourceId": "c4f57fe9-5191-46e2-8f4e-7278e7353e88",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Late Fee Rule",
+    "name": "Delete the Partner Late Fee Rule",
+    "operationId": "delete_ruleservice_rules_partnerlatefee_partner_late_fee"
+  },
+  {
+    "sourceId": "937d900e-923d-4c1e-8c41-47b00313b06a",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Entry Criteria Rule",
+    "name": "Collection Entry Criteria Rule",
+    "operationId": "post_ruleservice_rules_collection"
+  },
+  {
+    "sourceId": "0470271a-d1ec-42e8-8ae6-bcab8423bdc4",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Entry Criteria Rule",
+    "name": "Update Collection Entry Criteria Rule",
+    "operationId": "put_ruleservice_rules_collection_collection_entry_criteria"
+  },
+  {
+    "sourceId": "07498ed3-925e-4ac0-a6b5-05cc9644c326",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Entry Criteria Rule",
+    "name": "Get Collection Entry Criteria Rule",
+    "operationId": "get_ruleservice_rules_collection_collection_entry_criteria"
+  },
+  {
+    "sourceId": "64800b02-bbd8-4efb-8a56-2d5860183284",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Entry Criteria Rule",
+    "name": "Delete Collection Entry Criteria Rule",
+    "operationId": "delete_ruleservice_rules_collection_collection_entry_criteria"
+  },
+  {
+    "sourceId": "d3a840c3-d7b6-451d-89b2-354a5b2eb8e2",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Exit Criteria Rule",
+    "name": "Collection Exit Criteria Rule",
+    "operationId": "post_ruleservice_rules_collectionexit"
+  },
+  {
+    "sourceId": "a3b2203a-0af2-48f7-bbb1-3b8ddfc5d36b",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Exit Criteria Rule",
+    "name": "Update the Collection Exit Criteria Rule",
+    "operationId": "put_ruleservice_rules_collectionexit_collection_exit_criteria"
+  },
+  {
+    "sourceId": "638845c5-05cf-4072-8fbc-64649a882826",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Exit Criteria Rule",
+    "name": "Get Collection Exit Criteria Rule",
+    "operationId": "get_ruleservice_rules_collectionexit_collection_exit_criteria"
+  },
+  {
+    "sourceId": "6e3aa66f-f47f-4375-bf5d-8c93ae510203",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Collection Exit Criteria Rule",
+    "name": "Delete Collection Exit Criteria Rule",
+    "operationId": "delete_ruleservice_rules_collectionexit_collection_exit_criteria"
+  },
+  {
+    "sourceId": "85ec85a0-75c4-4270-ac46-9aa6c2790fae",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Payment Fee Rule",
+    "name": "Payment Fee Rule",
+    "operationId": "post_ruleservice_rules_payment"
+  },
+  {
+    "sourceId": "61fb625d-9e83-4602-b85a-411b73584f8a",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Payment Fee Rule",
+    "name": "Update the Payment Fee Rule",
+    "operationId": "put_ruleservice_rules_payment_payment_fee"
+  },
+  {
+    "sourceId": "55368833-1ada-4975-92da-b09650fb9979",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Payment Fee Rule",
+    "name": "Get the Payment Fee Rule",
+    "operationId": "get_ruleservice_rules_payment_payment_fee"
+  },
+  {
+    "sourceId": "cb715f46-5e24-41ff-8891-2c54169ca979",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Payment Fee Rule",
+    "name": "Delete Payment Fee Rule",
+    "operationId": "delete_ruleservice_rules_payment_payment_fee"
+  },
+  {
+    "sourceId": "989a9155-26ba-4e4a-8db9-d4c615d43d1a",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Charge",
+    "name": "Create a Bill Time Charge",
+    "operationId": "post_ruleservice_rules_billcharge"
+  },
+  {
+    "sourceId": "aced0056-93fa-4cb0-9c09-9e6a6f9d8b9c",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Charge",
+    "name": "Update the Bill time Charge",
+    "operationId": "put_ruleservice_rules_billcharge_bill_time_charge"
+  },
+  {
+    "sourceId": "60065e20-c4c4-4226-aee1-34bba52361c6",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Charge",
+    "name": "Delete the Bill Time Charge",
+    "operationId": "delete_ruleservice_rules_billcharge_bill_time_charge"
+  },
+  {
+    "sourceId": "6e81f977-e4f8-4a9c-9166-45e20bf3df71",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Charge",
+    "name": "Get Bill Time Charge",
+    "operationId": "get_ruleservice_rules_billcharge_bill_time_charge"
+  },
+  {
+    "sourceId": "9ca2f9f3-9901-4603-a51c-dc98bd69d3c2",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Discount",
+    "name": "Create a Bill Time Discount",
+    "operationId": "post_ruleservice_rules_bill"
+  },
+  {
+    "sourceId": "df2145e1-6075-499e-a271-72e3cb0fec22",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Discount",
+    "name": "Update Bill Time Discount",
+    "operationId": "put_ruleservice_rules_bill_bill_time_discount"
+  },
+  {
+    "sourceId": "662bf78f-1689-487f-8568-05d2b6da9f32",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Discount",
+    "name": "Get Bill Time Discount",
+    "operationId": "get_ruleservice_rules_bill_bill_time_discount"
+  },
+  {
+    "sourceId": "dba4f510-faf4-44ab-9489-6389c19df762",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Bill Time Discount",
+    "name": "Delete Bill Time Discount",
+    "operationId": "delete_ruleservice_rules_bill_bill_time_discount"
+  },
+  {
+    "sourceId": "b07647fe-4abf-446d-b9ee-d464b0179883",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Charge",
+    "name": "Partner Bill Time Charge",
+    "operationId": "post_ruleservice_rules_partnerbillcharge"
+  },
+  {
+    "sourceId": "b67de848-af2c-4e24-a6fe-be3a6acd51f9",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Charge",
+    "name": "Update Partner Bill Time Charge",
+    "operationId": "put_ruleservice_rules_partnerbillcharge_bill_time_charge_partner"
+  },
+  {
+    "sourceId": "7547bc9d-cbfa-4051-9cc6-05f1f72bcdf6",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Charge",
+    "name": "Get Partner Bill Time Charge",
+    "operationId": "get_ruleservice_rules_partnerbillcharge_bill_time_charge_partner"
+  },
+  {
+    "sourceId": "2da58e23-a8f8-4688-8d18-0afd7bed65b8",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Charge",
+    "name": "Delete Partner Bill Time Charge",
+    "operationId": "delete_ruleservice_rules_partnerbillcharge_bill_time_charge_partner"
+  },
+  {
+    "sourceId": "99b08720-18d0-46da-9195-7904973dc9a4",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Discount",
+    "name": "Create Partner Bill Time Discount",
+    "operationId": "post_ruleservice_rules_partnerbilldiscount"
+  },
+  {
+    "sourceId": "3601c77f-4ce6-48c0-b293-5b4887adb261",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Discount",
+    "name": "Update the Partner Bill Time Discount",
+    "operationId": "put_ruleservice_rules_partnerbilldiscount_bill_time_discount_partner"
+  },
+  {
+    "sourceId": "7b1eabdb-9fa4-44a7-8ac7-86646e4827da",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Discount",
+    "name": "Get Partner Bill Time Discount",
+    "operationId": "get_ruleservice_rules_partnerbilldiscount_bill_time_discount_partner"
+  },
+  {
+    "sourceId": "9ffc372b-26f7-4742-a990-bdd5ed9ac95a",
+    "system": "bss",
+    "folder": "Rules/Business Policy Rules/Partner Bill Time Discount",
+    "name": "Delete Partner Bill Time Discount",
+    "operationId": "delete_ruleservice_rules_partnerbilldiscount_bill_time_discount_partner"
+  },
+  {
+    "sourceId": "159e0680-3997-4724-ae42-aaa64ece64cb",
+    "system": "bss",
+    "folder": "User Management/Create a User",
+    "name": "Create a User - Parameter Info",
+    "operationId": "post_userservice_user"
+  },
+  {
+    "sourceId": "77cd0f52-f7c4-41c3-867a-91fd7339ab7e",
+    "system": "bss",
+    "folder": "User Management/Create a User",
+    "name": "Create a new user",
+    "operationId": "post_userservice_user"
+  },
+  {
+    "sourceId": "b752eb24-d70a-4797-a2b4-66c3b9557d4a",
+    "system": "bss",
+    "folder": "User Management/Fetch User Details",
+    "name": "Fetch User Details - Parameter Info",
+    "operationId": "get_userservice_users_by_username"
+  },
+  {
+    "sourceId": "0be6d3f7-c571-44b9-a3fa-113c2f1a265d",
+    "system": "bss",
+    "folder": "User Management/Fetch User Details",
+    "name": "Fetch User Details",
+    "operationId": "get_userservice_users_by_username"
+  },
+  {
+    "sourceId": "b7168622-5787-4fde-a897-3e7361983720",
+    "system": "bss",
+    "folder": "User Management/Update User Details",
+    "name": "Update User Details - Parameter Info",
+    "operationId": "put_userservice_user"
+  },
+  {
+    "sourceId": "f82c7863-72ac-49f9-a83f-83570bbe8070",
+    "system": "bss",
+    "folder": "User Management/Update User Details",
+    "name": "Update User Details",
+    "operationId": "put_userservice_user"
+  },
+  {
+    "sourceId": "fed587de-6132-46f2-960e-35909607e0a2",
+    "system": "bss",
+    "folder": "User Management/Search a User",
+    "name": "Search a User - Parameter Info",
+    "operationId": "get_userservice_users"
+  },
+  {
+    "sourceId": "0dc26d33-b827-4b9c-a55b-4ccc97814648",
+    "system": "bss",
+    "folder": "User Management/Search a User",
+    "name": "Search a User",
+    "operationId": "get_userservice_users"
+  },
+  {
+    "sourceId": "e87057c4-9ac6-412f-b702-3f9566367863",
+    "system": "bss",
+    "folder": "User Management/Fetch List of Users",
+    "name": "Fetch List of Users - Parameter Info",
+    "operationId": "get_userservice_users"
+  },
+  {
+    "sourceId": "a4343c00-349c-4287-b59a-f335eb8f5d68",
+    "system": "bss",
+    "folder": "User Management/Fetch List of Users",
+    "name": "Fetch List of Users",
+    "operationId": "get_userservice_users"
+  },
+  {
+    "sourceId": "02fd1d6e-7ff9-4b95-8df4-665002673371",
+    "system": "bss",
+    "folder": "User Management/Fetch List of User Roles",
+    "name": "Fetch List of User Roles - Parameter Info",
+    "operationId": "get_userservice_users_roles"
+  },
+  {
+    "sourceId": "d55a4a0a-d415-4d2f-a83d-e3ddeca55bf9",
+    "system": "bss",
+    "folder": "User Management/Fetch List of User Roles",
+    "name": "Fetch List of User Roles",
+    "operationId": "get_userservice_users_roles"
+  },
+  {
+    "sourceId": "cc39a6a8-3553-40e2-be58-eaca8f1764b2",
+    "system": "oss",
+    "folder": "Search Devices",
+    "name": "Fetch all the devices in the tenant with 100 ItemsPerPage",
+    "operationId": "get_proactive_api_devicemanagement_by_tenant_by_devicetype_by_customerid_by_devicestate_by_itemsperpage_by_carton_by_locationcode_by_currentpage_by_partneraccountnumber"
+  },
+  {
+    "sourceId": "0b3e1193-d072-450d-9560-e52b94707477",
+    "system": "oss",
+    "folder": "Search Devices",
+    "name": "Fetch all the Available devices for a specific Partner",
+    "operationId": "get_proactive_api_devicemanagement_by_tenant_by_devicetype_by_customerid_by_devicestate_by_itemsperpage_by_carton_by_locationcode_by_currentpage_by_partneraccountnumber"
+  },
+  {
+    "sourceId": "8232443b-3ce5-4218-946c-3f4c6430a965",
+    "system": "oss",
+    "folder": "Search Devices",
+    "name": "Fetch all the devices by giving custom attribute filter",
+    "operationId": "get_proactive_api_devicemanagement_by_tenant_by_devicetype_by_customerid_by_devicestate_by_itemsperpage_by_carton_by_locationcode_by_currentpage_by_partneraccountnumber"
+  }
+]

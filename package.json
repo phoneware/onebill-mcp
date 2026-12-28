@@ -11,7 +11,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && cp src/api/catalog.generated.json build/api/catalog.generated.json",
     "clean": "rimraf build",
     "prebuild": "npm run clean",
     "dev": "tsx src/index.ts",

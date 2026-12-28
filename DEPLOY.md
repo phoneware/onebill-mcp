@@ -46,7 +46,8 @@ repository pinned in `services/onebill-mcp/source.json` there. This repository
 has no deploy pipeline and no cloud trust.
 
 To ship a change: merge it here, then move the pinned commit in the monorepo.
-Billing write tools are not exposed.
+Documented billing writes are enabled only by `ONEBILL_ENABLE_WRITES`. They require a
+preview and single-use, actor-bound confirmation. Card and bank-number fields are refused.
 
 ## Running your own
 
