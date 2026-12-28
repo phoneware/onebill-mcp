@@ -58,6 +58,19 @@ describe('OneBill transport safety', () => {
     await expect(client.request('GET', '/rest/invoice/1', { binary: true })).rejects.toThrow('5 MiB');
   });
 
+  it('withholds binary error bodies that may contain credentials', async () => {
+    const secret = Buffer.from('{"password":"private-value"}');
+    const client = new OneBillClient({ ...config, adapter: async (request) => ({
+      config: request, status: 400, statusText: 'Bad Request', headers: { 'content-type': 'application/json' }, data: secret,
+    }) });
+    try {
+      await client.request('GET', '/rest/invoice/1', { binary: true });
+      throw new Error('Expected OneBill to refuse the request');
+    } catch (error) {
+      expect(error).toMatchObject({ status: 400, body: undefined });
+      expect(JSON.stringify(error)).not.toContain('private-value');
+    }
+  });
   it('rejects login pages returned in place of a document', async () => {
     const client = new OneBillClient({ ...config, adapter: async (request) => ({
       config: request, status: 200, statusText: 'OK', headers: { 'content-type': 'text/html' }, data: Buffer.from('<html>login</html>'),

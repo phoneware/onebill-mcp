@@ -521,7 +521,7 @@ export class OneBillClient {
             : `OneBill ${method} ${path} failed with ${response.status}`,
           response.status,
           path,
-          webPage || (subscriberPath && typeof response.data === 'string') ? undefined : response.data,
+          options.binary || webPage || (subscriberPath && typeof response.data === 'string') ? undefined : response.data,
         );
         waitMs = retryAfterMs(response.headers);
       } catch (err) {
@@ -531,7 +531,7 @@ export class OneBillClient {
           `OneBill ${method} ${path} failed: ${axiosErr.message}`,
           axiosErr.response?.status,
           path,
-          axiosErr.response?.data,
+          options.binary ? undefined : axiosErr.response?.data,
         );
       }
       if (attempt >= attempts || !isTransient(failure.status)) throw failure;

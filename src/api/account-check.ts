@@ -17,7 +17,7 @@ export async function accountCheck(client: OneBillClient, method: string, path: 
   if (closing && (!isObject(subscriber) || subscriber.status !== 'OK' || subscriber.accountNumber !== account || subscriber.accountStatus === 'Lead')) {
     const lead = await client.request('GET', `/rest/SubscriberService/v1/leads/${encodeURIComponent(account)}`);
     if (isObject(lead) && lead.status === 'OK' && lead.accountNumber === account && lead.accountStatus === 'Lead') {
-      return { account, accountStatus: 'Lead', kind: 'lead' };
+      return { account, accountStatus: 'Lead', kind: 'lead', verified: true };
     }
     throw new Error('The exact subscriber or lead could not be read; closure refused.');
   }
@@ -29,7 +29,7 @@ export async function accountCheck(client: OneBillClient, method: string, path: 
   if (closing && (!isObject(balance) || typeof balance.totalAmount !== 'number' || !Number.isFinite(balance.totalAmount))) {
     throw new Error('The account balance could not be established; closure refused.');
   }
-  const facts: Record<string, unknown> = { account, accountStatus: subscriber.accountStatus, balance };
+  const facts: Record<string, unknown> = { account, accountStatus: subscriber.accountStatus, balance, verified: true };
   if (!closing) return facts;
   const result = await client.getSubscriptions(account);
   if (!isObject(result)) throw new Error('Subscription state could not be established; closure refused.');

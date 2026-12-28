@@ -75,6 +75,18 @@ describe('documented OneBill writes', () => {
     await h.tool('execute_onebill_change').handler(h.client, { ...args, confirm: true, confirmation_token: preview.confirmation_token });
     expect(h.requests.find((r) => r.method === 'delete')?.data).toBe('{"value":2}');
   });
+  it('rejects doubly encoded JSON bodies before preview or order validation', async () => {
+    const h = harness();
+    const body = JSON.stringify('{"cardNumber":"4111111111111111","cardNumber":null}');
+    await expect(h.tool('preview_onebill_change').handler(h.client, {
+      operation_id: 'delete_subscriberservice_subscribers_by_accountnumber',
+      path_params: { accountNumber: '123' }, reason: 'Account closed in provider', body,
+    })).rejects.toThrow(/JSON string/);
+    await expect(h.tool('call_onebill_api').handler(h.client, {
+      operation_id: 'post_orderservice_order_validate', body,
+    })).rejects.toThrow(/JSON string/);
+    expect(h.requests).toHaveLength(0);
+  });
   it('refuses payment credentials even on the read-only order validation endpoint', async () => {
     const h = harness();
     await expect(h.tool('call_onebill_api').handler(h.client, { operation_id: 'post_orderservice_order_validate', body: { cardNumber: '4111111111111111' } })).rejects.toThrow();
@@ -111,6 +123,17 @@ describe('documented OneBill writes', () => {
     await h.tool('execute_onebill_change').handler(h.client, { ...args, confirm: true, confirmation_token: preview.confirmation_token });
     expect(log).toHaveBeenCalledWith('OneBill change requested', expect.objectContaining({ target: '123', reasonHash: expect.stringMatching(/^[a-f0-9]{64}$/) }));
     expect(JSON.stringify(log.mock.calls)).not.toContain(args.reason);
+    log.mockRestore();
+  });
+  it('hashes an unverified account target in the audit log', async () => {
+    const h = harness();
+    const log = vi.spyOn(logger, 'info');
+    const account = '4111111111111111';
+    const args = { operation_id: 'put_subscriberservice_subscribers_by_accountnumber',
+      path_params: { accountNumber: account }, reason: 'Correct billing details', body: { accountName: 'Updated' } };
+    const preview = await h.tool('preview_onebill_change').handler(h.client, args) as { confirmation_token: string };
+    await h.tool('execute_onebill_change').handler(h.client, { ...args, confirm: true, confirmation_token: preview.confirmation_token });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(account);
     log.mockRestore();
   });
   it('reports that OSS sign-in is not connected instead of pretending to execute', async () => {

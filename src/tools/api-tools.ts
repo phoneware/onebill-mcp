@@ -23,6 +23,19 @@ const writeProperties = {
   confirm_billing_risk: { type: 'boolean', description: 'Explicitly confirm closing an account with a balance due or possible recurring charges.' },
 };
 
+/** Parse string-encoded JSON once and dispatch only the validated canonical value. */
+function canonicalBody(body: JsonValue | undefined): JsonValue | undefined {
+  if (typeof body !== 'string') return body;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new Error('Request bodies must be valid JSON.');
+  }
+  if (typeof parsed === 'string') throw new Error('A JSON string cannot be used as a request body.');
+  return parsed as JsonValue;
+}
+
 function requestArgs(client: OneBillClient, args: Record<string, JsonValue>, operation: ApiOperation) {
   const params = args.path_params ?? {};
   if (!params || typeof params !== 'object' || Array.isArray(params) || Object.values(params).some((v) => typeof v !== 'string')) throw new Error('path_params must contain string values.');
@@ -34,7 +47,7 @@ function requestArgs(client: OneBillClient, args: Record<string, JsonValue>, ope
   if (parsed.origin !== 'https://onebill.invalid' || parsed.pathname !== path || parsed.search || parsed.hash) throw new Error('Invalid operation path.');
   const query = args.query ?? {};
   if (!query || typeof query !== 'object' || Array.isArray(query) || Object.values(query).some((v) => !['string', 'number', 'boolean'].includes(typeof v))) throw new Error('query values must be strings, numbers or booleans.');
-  return { path, query: query as Record<string, string | number | boolean>, body: args.body };
+  return { path, query: query as Record<string, string | number | boolean>, body: canonicalBody(args.body) };
 }
 
 /** Vendor account filters match prefixes; return only rows bearing the exact requested account. */
@@ -76,9 +89,6 @@ function reasonFor(args: Record<string, JsonValue>): string {
 
 async function prepare(client: OneBillClient, args: Record<string, JsonValue>, operation: ApiOperation) {
   const request = requestArgs(client, args, operation);
-  if (typeof request.body === 'string') {
-    try { request.body = JSON.parse(request.body) as JsonValue; } catch { throw new Error('Write bodies must be valid JSON so payment fields can be checked.'); }
-  }
   validateWriteInput({ path_params: args.path_params, query: request.query, body: request.body, reason: args.reason });
   const reason = reasonFor(args);
   const facts = await accountCheck(client, operation.method, request.path);
@@ -200,7 +210,7 @@ export function buildApiTools(env: NodeJS.ProcessEnv, confirmation?: Confirmatio
       if (operation.access !== 'write') throw new Error('This operation is not a write.');
       const request = await prepare(client, args, operation);
       const id = await confirmation.claim(actor, args.confirmation_token, request);
-      const target = request.facts?.account ?? createHash('sha256').update(request.path).digest('hex');
+      const target = request.facts?.verified === true ? request.facts.account : createHash('sha256').update(request.path).digest('hex');
       const reasonHash = createHash('sha256').update(request.reason).digest('hex');
       logger.info('OneBill change requested', { user: actor, operation: operation.id, target, reasonHash, confirmationId: id, queryKeys: Object.keys(request.query) });
       const started = Date.now();
