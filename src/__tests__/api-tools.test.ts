@@ -141,11 +141,22 @@ describe('documented OneBill writes', () => {
   it('hashes an unverified account target in the audit log', async () => {
     const h = harness();
     const log = vi.spyOn(logger, 'info');
-    const account = '4111111111111111';
+    const account = '9876';
     const args = { operation_id: 'put_subscriberservice_subscribers_by_accountnumber',
       path_params: { accountNumber: account }, reason: 'Correct billing details', body: { accountName: 'Updated' } };
     const preview = await h.tool('preview_onebill_change').handler(h.client, args) as { confirmation_token: string };
     await h.tool('execute_onebill_change').handler(h.client, { ...args, confirm: true, confirmation_token: preview.confirmation_token });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(account);
+    log.mockRestore();
+  });
+  it('rejects a card-shaped unverified target before it can be audited', async () => {
+    const h = harness();
+    const log = vi.spyOn(logger, 'info');
+    const account = '4111111111111111';
+    await expect(h.tool('preview_onebill_change').handler(h.client, {
+      operation_id: 'put_subscriberservice_subscribers_by_accountnumber',
+      path_params: { accountNumber: account }, reason: 'Correct billing details', body: { accountName: 'Updated' },
+    })).rejects.toThrow(/sensitive path parameter/);
     expect(JSON.stringify(log.mock.calls)).not.toContain(account);
     log.mockRestore();
   });
