@@ -28,7 +28,7 @@ interface ConfirmationPayload {
 }
 
 /** Canonical JSON preserves array order and sorts object keys recursively. */
-function digestRequest(request: unknown): string {
+export function digestRequest(request: unknown): string {
   const json = JSON.stringify(request, (_key, value: unknown) => {
     if (typeof value === 'number' && !Number.isFinite(value)) throw new Error('Non-finite numbers are not valid confirmation arguments');
     if (typeof value === 'bigint' || typeof value === 'function' || typeof value === 'symbol') {
