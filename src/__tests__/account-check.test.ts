@@ -26,7 +26,7 @@ describe('subscriber closure preflight', () => {
   });
   it('records the ambiguous empty-subscription response after the exact account check', async () => {
     const result = await accountCheck(client('123'), 'DELETE', path);
-    expect(result).toMatchObject({ account: '123', accountStatus: 'Active', openSubscriptions: 0 });
+    expect(result).toMatchObject({ account: '123', accountStatus: 'Active', openSubscriptions: null, possibleRecurring: null });
   });
   it('refuses a different subscription error instead of treating it as empty', async () => {
     const instance = client('123');

@@ -184,12 +184,21 @@ export function buildApiTools(env: NodeJS.ProcessEnv, confirmation?: Confirmatio
       const operation = select(args);
       if (operation.access !== 'write') throw new Error('This operation is not a write.');
       const request = await prepare(client, args, operation);
+      const params = args.path_params && typeof args.path_params === 'object' && !Array.isArray(args.path_params) ? args.path_params : {};
+      for (const [key, value] of Object.entries(params)) {
+        const safe = redactSensitive({ [key]: value }) as Record<string, unknown>;
+        const verifiedAccount = request.facts?.verified === true && value === request.facts.account;
+        if (safe[key] !== value || (typeof value === 'string' && /(?:\d[\s-]*){12,}/.test(value) && !verifiedAccount)) {
+          throw new Error('A sensitive path parameter cannot be safely shown in the preview.');
+        }
+      }
       const issued = confirmation.issue(actor, request);
       const undocumentedQuery = Object.keys(request.query).filter((key) => !operation.queryParams.includes(key));
       const warnings = [request.currentWarning,
         request.omittedFields.length ? 'PUT may replace fields omitted from the request.' : null,
         undocumentedQuery.length ? `Undocumented query keys: ${undocumentedQuery.join(', ')}.` : null,
         /password/i.test(JSON.stringify(request.body) ?? '') ? 'Password fields pass through the MCP client and conversation.' : null,
+        request.facts?.openSubscriptions === null ? 'Subscription status is unverified: OneBill returned no matching object or invalid input.' : null,
         operation.method === 'DELETE' && /\/subscribers\/[^/]+$/i.test(request.path) ? 'Closing the subscriber cancels all subscriptions. Reopening the account may not restore them.' : null,
       ].filter(Boolean);
       return { operation_id: operation.id, method: operation.method, path: request.path, query: redactSensitive(request.query), body: redactSensitive(request.body), reason: request.reason,

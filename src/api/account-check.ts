@@ -53,5 +53,8 @@ export async function accountCheck(client: OneBillClient, method: string, path: 
       }
     }
   }
-  return { ...facts, openSubscriptions, possibleRecurring, subscriptionRead: noMatches ? 'No Matching Object Found or Invalid input parameter' : 'OK', subscriptions: result.subscriptions ?? [] };
+  return { ...facts, openSubscriptions: noMatches ? null : openSubscriptions,
+    possibleRecurring: noMatches ? null : possibleRecurring,
+    subscriptionRead: noMatches ? 'Unverified: No Matching Object Found or Invalid input parameter' : 'OK',
+    subscriptions: result.subscriptions ?? [] };
 }

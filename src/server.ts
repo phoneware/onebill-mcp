@@ -22,7 +22,7 @@ import { redactSensitive } from './api/redact.js';
 import type { ConfirmationService } from './api/confirmation.js';
 
 export const SERVER_NAME = 'onebill';
-export const SERVER_VERSION = '0.3.0';
+export const SERVER_VERSION = '0.3.1';
 
 // Subscriber payloads can occur in named tools, summaries, arbitrary REST reads,
 // and upstream error bodies. Filter at the common output boundary.
@@ -157,7 +157,13 @@ export function createServer(
           'confirmation_token' in result && typeof result.confirmation_token === 'string') {
         const safe = redactSensitive(result);
         if (!safe || typeof safe !== 'object' || Array.isArray(safe)) throw new Error('Invalid preview output');
-        return { content: [{ type: 'text' as const, text: JSON.stringify({ ...safe, confirmation_token: result.confirmation_token }, null, 2) }] };
+        if (!('operation_id' in result) || typeof result.operation_id !== 'string' ||
+            !('path' in result) || typeof result.path !== 'string' ||
+            !('method' in result) || typeof result.method !== 'string') throw new Error('Invalid preview metadata');
+        return { content: [{ type: 'text' as const, text: JSON.stringify({
+          ...safe, operation_id: result.operation_id, method: result.method, path: result.path,
+          confirmation_token: result.confirmation_token,
+        }, null, 2) }] };
       }
       return {
         content: [{ type: 'text' as const, text: safeJson(result) }],

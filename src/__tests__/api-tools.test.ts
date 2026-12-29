@@ -55,13 +55,26 @@ describe('documented OneBill writes', () => {
         operation_id: 'delete_subscriberservice_subscribers_by_accountnumber', path_params: { accountNumber: '123' }, reason: 'Account closed in provider',
       } });
       const content = result.content as Array<{ text: string }>;
-      const preview = JSON.parse(content[0].text) as { confirmation_token: string };
+      const preview = JSON.parse(content[0].text) as { confirmation_token: string; operation_id: string; method: string; path: string; account: { account: string; openSubscriptions: number | null }; warnings: string[] };
       expect(preview.confirmation_token).not.toBe('[REDACTED]');
       expect(preview.confirmation_token.length).toBeGreaterThan(32);
+      expect(preview.operation_id).toBe('delete_subscriberservice_subscribers_by_accountnumber');
+      expect(preview.method).toBe('DELETE');
+      expect(preview.path).toBe('/rest/SubscriberService/v1/subscribers/123');
+      expect(preview.account).toMatchObject({ account: '123', openSubscriptions: null });
+      expect(preview.warnings.some((warning) => warning.includes('unverified'))).toBe(true);
     } finally {
       await client.close();
       await server.close();
     }
+  });
+  it('refuses to return a preview containing a sensitive path parameter', async () => {
+    const h = harness();
+    await expect(h.tool('preview_onebill_change').handler(h.client, {
+      operation_id: 'delete_productservice_products_by_productcode',
+      path_params: { productCode: 'Bearer secret-value' }, reason: 'Remove obsolete product',
+    })).rejects.toThrow(/sensitive path parameter/);
+    expect(h.requests.some((r) => r.method === 'delete')).toBe(false);
   });
   it('does not send a raw path whose normalized URL escapes /rest/', async () => {
     const h = harness();
