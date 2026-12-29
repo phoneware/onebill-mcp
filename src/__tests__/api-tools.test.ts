@@ -88,6 +88,28 @@ describe('documented OneBill writes', () => {
     await h.tool('execute_onebill_change').handler(h.client, { ...args, confirm: true, confirmation_token: preview.confirmation_token });
     expect(h.requests.find((r) => r.method === 'delete')?.data).toBe('{"value":2}');
   });
+  it('accepts reordered subscriber addresses but refuses changed address data', async () => {
+    const h = harness();
+    vi.spyOn(h.client, 'getSubscriber').mockResolvedValue({ status: 'OK', accountNumber: '123', accountStatus: 'Active', accountBalance: { totalAmount: 0 } });
+    vi.spyOn(h.client, 'getSubscriptions').mockResolvedValue({ status: 'Bad Request', resultSize: 0, validationResponse: { validationErrorInfo: [{ code: '10WS0001' }] } });
+    let reverse = false;
+    let changed = false;
+    const request = vi.spyOn(h.client, 'request').mockImplementation(async (method) => {
+      if (method === 'DELETE') return { status: 'OK' };
+      reverse = !reverse;
+      const addresses = [{ id: '1', city: changed ? 'Changed' : 'Mesa' }, { id: '2', city: 'Phoenix' }];
+      return { status: 'OK', accountNumber: '123', address: reverse ? addresses : addresses.reverse() };
+    });
+    const args = { operation_id: 'delete_subscriberservice_subscribers_by_accountnumber', path_params: { accountNumber: '123' }, reason: 'Account closed in provider' };
+    const preview = await h.tool('preview_onebill_change').handler(h.client, args) as { confirmation_token: string };
+    const result = await h.tool('execute_onebill_change').handler(h.client, { ...args, confirm: true, confirmation_token: preview.confirmation_token });
+    expect(result).toMatchObject({ outcome: 'applied' });
+    expect(request.mock.calls.filter(([method]) => method === 'DELETE')).toHaveLength(1);
+    const changedPreview = await h.tool('preview_onebill_change').handler(h.client, args) as { confirmation_token: string };
+    changed = true;
+    await expect(h.tool('execute_onebill_change').handler(h.client, { ...args, confirm: true, confirmation_token: changedPreview.confirmation_token })).rejects.toThrow(/does not match/);
+    expect(request.mock.calls.filter(([method]) => method === 'DELETE')).toHaveLength(1);
+  });
   it('rejects doubly encoded JSON bodies before preview or order validation', async () => {
     const h = harness();
     const body = JSON.stringify('{"cardNumber":"4111111111111111","cardNumber":null}');

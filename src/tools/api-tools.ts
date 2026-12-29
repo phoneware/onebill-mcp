@@ -111,6 +111,19 @@ async function prepare(client: OneBillClient, args: Record<string, JsonValue>, o
       currentWarning = 'The current record could not be read before this change.';
     }
   }
+  // OneBill can return the same subscriber's addresses in a different order on
+  // each GET. Address IDs identify records; request bodies are never reordered.
+  if (facts?.verified === true && current && typeof current === 'object' && !Array.isArray(current) &&
+      'accountNumber' in current && current.accountNumber === facts.account && 'address' in current && Array.isArray(current.address)) {
+    const addresses = current.address;
+    const ids = addresses.map((address: unknown) =>
+      address && typeof address === 'object' && !Array.isArray(address) && 'id' in address &&
+      (typeof address.id === 'string' || typeof address.id === 'number') ? String(address.id) : null);
+    if (ids.every((id: string | null) => id !== null) && new Set(ids).size === ids.length) {
+      current = { ...current, address: [...addresses].sort((a: { id: string | number }, b: { id: string | number }) =>
+        String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0) };
+    }
+  }
   const body = request.body;
   const omittedFields = operation.method === 'PUT' && current && typeof current === 'object' && !Array.isArray(current) &&
     body && typeof body === 'object' && !Array.isArray(body)
