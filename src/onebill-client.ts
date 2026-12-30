@@ -567,7 +567,7 @@ export class OneBillClient {
   // Subscribers
   // -------------------------------------------------------------------------
 
-  /** One subscriber (a billing account) by its account number, e.g. "SR1707". */
+  /** One subscriber (a billing account) by its account number, a plain number as returned by find_subscriber. */
   getSubscriber(accountNumber: string): Promise<JsonValue> {
     return this.request('GET', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}`);
   }

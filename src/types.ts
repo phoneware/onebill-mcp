@@ -58,6 +58,24 @@ export interface SubscriberSearch extends PageOptions {
   ascending?: boolean;
 }
 
+/** Fixed, data-free codes for why a tool refused; safe to write to logs, unlike the message. */
+export type RefusalReason =
+  | 'confirmation_expired'
+  | 'confirmation_mismatch'
+  | 'confirmation_already_used'
+  | 'balance_confirmation_required'
+  | 'account_check_refused';
+
+export class RefusalError extends Error {
+  constructor(
+    readonly reason: RefusalReason,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'RefusalError';
+  }
+}
+
 /** Error thrown for any non-2xx OneBill response. */
 export class OneBillError extends Error {
   constructor(

@@ -1,6 +1,6 @@
 import { inBandRefusals, type OneBillClient } from '../onebill-client.js';
 import type { JsonValue, OneBillSession } from '../types.js';
-import { OneBillError } from '../types.js';
+import { OneBillError, RefusalError } from '../types.js';
 import { logger } from '../utils/logger.js';
 import { createHash } from 'node:crypto';
 import { OPERATIONS, lookupOperation, searchOperations, buildOperationPath, type ApiOperation } from '../api/catalog.js';
@@ -96,7 +96,7 @@ async function prepare(client: OneBillClient, args: Record<string, JsonValue>, o
   if (facts && operation.method === 'DELETE' && /\/subscribers\/[^/]+$/i.test(request.path)) {
     const balance = facts.balance as { totalAmount?: number } | undefined;
     if (((balance?.totalAmount ?? 0) > 0 || facts.possibleRecurring === true) && args.confirm_billing_risk !== true) {
-      throw new Error('Account balance due or possible recurring charges require separate explicit confirmation.');
+      throw new RefusalError('balance_confirmation_required', 'Account balance due or possible recurring charges require separate explicit confirmation.');
     }
   }
   let current: unknown = null;

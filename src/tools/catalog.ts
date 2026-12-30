@@ -183,7 +183,7 @@ const READ_TOOLS: ToolDefinition[] = [
       'Full detail for one billing account by account number: contacts, addresses, status, and billing configuration.',
     inputSchema: {
       type: 'object',
-      properties: { account_number: str('Account number, e.g. SR1707') },
+      properties: { account_number: str('Account number: a plain number, as returned by find_subscriber') },
       required: ['account_number'],
     },
     readOnly: true,
@@ -198,7 +198,7 @@ const READ_TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        account_number: str('Account number, e.g. SR1707'),
+        account_number: str('Account number: a plain number, as returned by find_subscriber'),
         limit: int('Max invoices, default 10', 10),
         offset: int('Zero-based offset for paging, default 0', 0),
         all_pages: allPagesFlag,
@@ -244,7 +244,7 @@ const READ_TOOLS: ToolDefinition[] = [
       'notices that precede a suspension.',
     inputSchema: {
       type: 'object',
-      properties: { account_number: str('Account number, e.g. SR1707') },
+      properties: { account_number: str('Account number: a plain number, as returned by find_subscriber') },
       required: ['account_number'],
     },
     readOnly: true,
@@ -295,7 +295,7 @@ const READ_TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        account_number: str('Account number, e.g. SR1707'),
+        account_number: str('Account number: a plain number, as returned by find_subscriber'),
         invoice_limit: int('How many recent invoices to include, default 5', 5),
       },
       required: ['account_number'],
@@ -356,7 +356,7 @@ const READ_TOOLS: ToolDefinition[] = [
       type: 'object',
       additionalProperties: false,
       properties: {
-        account_number: str('Account number, e.g. SR1707'),
+        account_number: str('Account number: a plain number, as returned by find_subscriber'),
         status: str('Only subscriptions in this state, e.g. ACTIVE or CLOSED; omit for all'),
         summary_only: { type: 'boolean', description: 'Return the totals by price plan without the rows, default false' },
       },

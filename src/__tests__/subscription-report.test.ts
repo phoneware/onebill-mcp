@@ -184,6 +184,17 @@ describe('subscription_report', () => {
     await expect(report(client)).rejects.toThrow(/did not return subscriptions.*S1 Invalid account/);
   });
 
+  it('says an unmatched account may be missing or empty, and never reports it as empty', async () => {
+    const { client } = clientFor({
+      subscriptions: {
+        status: 'Bad Request',
+        resultSize: 0,
+        validationResponse: { validationErrorInfo: [{ code: '10WS0001', message: 'No Matching Object Found' }] },
+      },
+    });
+    await expect(report(client)).rejects.toThrow(/either does not exist or has no subscriptions.*find_subscriber/);
+  });
+
   it('refuses a missing account number', async () => {
     const { client, seen } = clientFor({ subscriptions: {} });
     await expect(report(client, { account_number: ' ' })).rejects.toThrow(/account_number/);

@@ -15,7 +15,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { MAX_BINARY_BYTES, type OneBillClient } from './onebill-client.js';
 import { getToolCatalog, type ToolDefinition } from './tools/catalog.js';
-import { OneBillError } from './types.js';
+import { OneBillError, RefusalError } from './types.js';
 import type { JsonValue, OneBillSession } from './types.js';
 import { logger } from './utils/logger.js';
 import { redactSensitive } from './api/redact.js';
@@ -47,7 +47,7 @@ function hintFor(err: OneBillError): string | undefined {
 export const SERVER_INSTRUCTIONS = [
   'OneBill is the billing platform behind Phoneware invoicing, collections, and suspension.',
   'These tools read billing accounts (subscribers), invoices, documents, and orders.',
-  'Account numbers look like SR1707 and are the key every tool takes; start with find_subscriber when you only have a company name.',
+  'Account numbers are plain numbers, as returned by find_subscriber, and are the key every tool takes; start with find_subscriber when you only have a company name.',
   'Two facts that explain most billing disputes: payments apply to the oldest outstanding invoice regardless of customer intent,',
   'and collections is not balance-sensitive, so a one cent residual runs the full notice cycle to suspension.',
   'Use account_summary for "what is going on with this customer" rather than chaining calls.',
@@ -193,7 +193,7 @@ export function createServer(
         };
       }
       const message = err instanceof Error ? err.message : String(err);
-      logger.warn('Tool call failed', { tool: tool.name });
+      logger.warn('Tool call failed', { tool: tool.name, reason: err instanceof RefusalError ? err.reason : 'other' });
       const safeMessage = redactSensitive(message);
       return { isError: true, content: [{ type: 'text' as const, text: typeof safeMessage === 'string' ? safeMessage : 'Operation failed.' }] };
     }

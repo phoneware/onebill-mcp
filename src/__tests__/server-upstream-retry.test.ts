@@ -3,6 +3,56 @@ import { createServer } from '../server.js';
 import { OneBillClient } from '../onebill-client.js';
 import { OneBillError } from '../types.js';
 import type { OneBillSession } from '../types.js';
+import { createConfirmationService } from '../api/confirmation.js';
+import { SealedCode } from '../auth/sealed-code.js';
+import { MemoryCodeStore } from '../auth/stores.js';
+
+describe('Tool failure log', () => {
+  it('records a fixed reason and none of the account or arguments', async () => {
+    const written: string[] = [];
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => written.push(String(chunk)) > 0);
+    try {
+      const client = new OneBillClient({
+        host: 'https://phoneware.mycloudbill.com',
+        clientId: 'c',
+        clientSecret: 's',
+        tenantId: 't',
+        session: { accessToken: 'a', username: 'csr.user' },
+        adapter: async (config) => ({
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config,
+          data: config.url?.endsWith('/subscriptions')
+            ? { status: 'OK', subscriptions: [] }
+            : { status: 'OK', accountNumber: '3078', accountStatus: 'Active', accountBalance: { totalAmount: 5 } },
+        }),
+      });
+      const confirmations = createConfirmationService({ sealed: new SealedCode('test secret'), codes: new MemoryCodeStore() });
+      const server = createServer(client, { env: { ONEBILL_ENABLE_WRITES: 'true' }, confirmation: confirmations });
+      const call = (server as unknown as { _requestHandlers: Map<string, (req: unknown) => Promise<unknown>> })._requestHandlers.get('tools/call')!;
+
+      await call({
+        method: 'tools/call',
+        params: {
+          name: 'execute_onebill_change',
+          arguments: {
+            operation_id: 'delete_subscriberservice_subscribers_by_accountnumber',
+            path_params: { accountNumber: '3078' },
+            reason: 'Account closed in provider',
+            confirmation_token: 'stale',
+            confirm: true,
+          },
+        },
+      });
+
+      const failure = written.find((line) => line.includes('Tool call failed'))!;
+      expect(JSON.parse(failure).context).toEqual({ tool: 'execute_onebill_change', reason: 'balance_confirmation_required' });
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+});
 
 describe('Server upstream 401 retry', () => {
   it('updates the client session upon upstream 401 and retries with new session bearer', async () => {
