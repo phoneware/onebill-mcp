@@ -33,7 +33,10 @@ async function fetchGuide(guide, index) {
 
 const sensitive = /(?:password|passwd|secret|authorization|bearer|access.?token|refresh.?token|api.?key|card.?number|cvv|cvc|bank.?account|routing.?number)/i;
 function scrubText(s) {
-  return String(s).replace(/\b(?:Bearer|Basic)\s+[^\s"'<>]+/gi, '[REDACTED]')
+  return String(s)
+    // The vendor guide's sample account numbers are "SR…"; this tenant's are plain numbers.
+    .replace(/\b(?:OBD-)?SR\d{3,}\b/g, '12345')
+    .replace(/\b(?:Bearer|Basic)\s+[^\s"'<>]+/gi, '[REDACTED]')
     .replace(/(["']?(?:password|passwd|secret|client_?secret|access_?token|refresh_?token|api_?key|card_?number|cvv|cvc|bank_?account_?number|routing_?number)["']?\s*[:=]\s*["']?)[^"'\s,}&<]+/gi, '$1[REDACTED]');
 }
 function scrub(value) {

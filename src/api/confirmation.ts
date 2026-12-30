@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { SealedCode, type SealedPurpose } from '../auth/sealed-code.js';
 import type { CodeStoreLike } from '../auth/stores.js';
+import { RefusalError } from '../types.js';
 
 // SealedCode binds the purpose as authenticated data. This purpose is deliberately
 // distinct from both authorization purposes; the shared purpose union currently
@@ -75,16 +76,16 @@ export function createConfirmationService({ sealed, codes, now = Date.now }: Con
       if (!actor || !token) throw new Error('A valid confirmation is required');
       const payload = sealed.unseal(WRITE_CONFIRMATION_PURPOSE, token);
       if (!isPayload(payload) || payload.expiresAt <= now() || payload.actor !== actor) {
-        throw new Error('Confirmation is invalid or expired; preview again');
+        throw new RefusalError('confirmation_expired', 'Confirmation is invalid or expired; preview again');
       }
       const digest = digestRequest(request);
       if (!timingSafeEqual(Buffer.from(payload.digest, 'hex'), Buffer.from(digest, 'hex'))) {
-        throw new Error('Confirmation does not match this request; preview again');
+        throw new RefusalError('confirmation_mismatch', 'Confirmation does not match this request; preview again');
       }
       // Store errors deliberately propagate. The caller must not execute a write
       // unless this atomic claim succeeds.
       if (!await codes.claim(`write_${payload.id}`, { familyId: `write_${payload.id}`, expiresAt: payload.expiresAt })) {
-        throw new Error('Confirmation was already used; preview again');
+        throw new RefusalError('confirmation_already_used', 'Confirmation was already used; preview again');
       }
       return payload.id;
     },

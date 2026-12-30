@@ -99,8 +99,12 @@ export async function subscriptionReport(
   const response: unknown = await client.getSubscriptions(accountNumber);
   if (!isNode(response) || response.status !== 'OK') {
     const refusals = inBandRefusals(response);
+    // OneBill answers a missing account and an account with no subscriptions identically.
+    const unmatched = refusals.some((refusal) => refusal.startsWith('10WS0001'))
+      ? '. The account either does not exist or has no subscriptions; confirm the number with find_subscriber'
+      : '';
     throw new OneBillError(
-      `OneBill did not return subscriptions for account ${accountNumber}${refusals.length ? `: ${refusals.join('; ')}` : ''}`,
+      `OneBill did not return subscriptions for account ${accountNumber}${refusals.length ? `: ${refusals.join('; ')}` : ''}${unmatched}`,
       200,
       '/rest/SubscriberService/v1/subscribers/{account}/subscriptions',
       response,

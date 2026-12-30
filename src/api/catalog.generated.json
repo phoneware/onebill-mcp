@@ -2191,7 +2191,7 @@
         "sourceId": "26af84e1-fb83-4cdd-b540-c659dc5ad4f0",
         "folder": "Customer Management/Subscriber",
         "name": "Search Subscriber",
-        "description": "Use this API to search for subscriber based on a specific field. At this point you can only search based on one field. URL Parameters Mandatory accountNumber [string] : Enter the account number of the subscriber account. The API will return the details of this subscriber account. For example, SR1707"
+        "description": "Use this API to search for subscriber based on a specific field. At this point you can only search based on one field. URL Parameters Mandatory accountNumber [string] : Enter the account number of the subscriber account. The API will return the details of this subscriber account. For example, 12345"
       },
       {
         "sourceId": "cd04c98c-4f06-43e8-b397-6259a70a0800",
@@ -2247,7 +2247,7 @@
         "sourceId": "a2b6260f-a846-4292-8b44-3d37be20aaea",
         "folder": "Customer Management/Subscriber",
         "name": "Get Subscriber Details",
-        "description": "This API allows you to get subscriber details by using the account number. You will require the account number to invoke this API URL Parameters Mandatory accountNumber [string] : Enter the account number of the subscriber account. The API will return the details of this subscriber account. For example, SR1707"
+        "description": "This API allows you to get subscriber details by using the account number. You will require the account number to invoke this API URL Parameters Mandatory accountNumber [string] : Enter the account number of the subscriber account. The API will return the details of this subscriber account. For example, 12345"
       }
     ]
   },
@@ -3770,7 +3770,7 @@
         "name": "Place an order with single Price Plan",
         "description": "This API is used to place an order for your subscribers. Refer this example for placing order with single price plan. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1005",
           "orderElement": [
             {
@@ -3787,7 +3787,7 @@
         "name": "Place an order by providing a flexible discount",
         "description": "This API is used to place an order by providing a flexible discount. Refer this request if you wish to place an order with discount added to order. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderElement": [
             {
               "quantity": "1",
@@ -3805,7 +3805,7 @@
         "name": "Place an order for a bundle",
         "description": "This API is used to place an order for the bundles. Bundles is a collection of products provided as a combo package. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1005",
           "orderElement": [
             {
@@ -3823,7 +3823,7 @@
         "name": "Place an order for a bundle by providing the subscription identifiers for the price plans",
         "description": "This API is used to place an order for bundles by assigning a subscription identifier. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1005",
           "orderElement": [
             {
@@ -3851,7 +3851,7 @@
         "name": "Place an order for multiple price plans",
         "description": "This API is used to place order with multiple price plan using single request. Provide multiple price plan id in reference id to place order. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1001",
           "orderElement": [
             {
@@ -3877,11 +3877,11 @@
         "name": "Subscription Cancellation",
         "description": "This API is used to cancel the subscription. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderElement": [
             {
               "quantity": "1",
-              "subscriptionIdentifier": "OBD-SR15403-Product1",
+              "subscriptionIdentifier": "12345-Product1",
               "referenceId": "16502",
               "fulfilledDate": "2023-05-07T00:00:00-08:00",
               "reasonCode": "ORD-RC1002",
@@ -3897,7 +3897,7 @@
         "name": "Purchase an add-on product for an existing subscription.",
         "description": "This API is used to place order for an Add-on for an existing subscription. Ensure that the subscription identifier passed is accurate. Use the Get Order or the Get Subscriptions based on Account Number REST APIs to determine the proper subscription identifier. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1005",
           "orderElement": [
             {
@@ -3905,7 +3905,7 @@
               "referenceId": "11605",
               "fulfilledDate": "2019-04-01T00:00:00-08:00",
               "actionType": "New",
-              "subscriptionIdentifier": "OBD-SR15403-Product1"
+              "subscriptionIdentifier": "12345-Product1"
             }
           ]
         }
@@ -3916,7 +3916,7 @@
         "name": "Place an order to switch price plans of an existing subscription.",
         "description": "This is API is used switch the existing subscription to another. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1005",
           "orderElement": [
             {
@@ -3925,7 +3925,7 @@
               "actionType": "ChangePriceplan",
               "referenceId": "12114",
               "fulfilledDate": "2022-02-01T00:00:00+05:30",
-              "subscriptionIdentifier": "OBD-SR15403-Product1"
+              "subscriptionIdentifier": "12345-Product1"
             }
           ]
         }
@@ -3936,7 +3936,7 @@
         "name": "Increase the quantity of a subscription.",
         "description": "This API is used to increase the quantity of the subscription. Data Paramters This section will provide the information data parameters of the request. Data Parameters.",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1005",
           "orderElement": [
             {
@@ -3944,7 +3944,7 @@
               "type": "2",
               "actionType": "Changed",
               "referenceId": "18605",
-              "subscriptionIdentifier": "OBD-SUB21703-OBD-SR15403-Octave Telephone"
+              "subscriptionIdentifier": "OBD-SUB21703-12345-Octave Telephone"
             }
           ]
         }
@@ -4118,7 +4118,7 @@
         "name": "Validate an order by providing minimum parameters.",
         "description": "Validate Order This API is used to validate an order for errors before placing the order in the system. It can be used for the following operations too. increase/decrease the quantity of a subscription change price plans within a product cancelling a subscription suspend/resume a subscription Data Paramters This section will provide the information data parameters of the request. Data Parameters .",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderState": "1005",
           "orderElement": [
             {
@@ -4136,7 +4136,7 @@
         "name": "Validate an order comprising of valid values for the Override Settlement Rule Array.",
         "description": "This API is used to validate the order with settlement rule. Data Paramters This section will provide the information data parameters of the request. Data Parameters .",
         "bodyExample": {
-          "accountNumber": "OBD-SR15403",
+          "accountNumber": "12345",
           "orderLevelDiscount": "false",
           "orderLevelTerm": "false",
           "orderElement": [
@@ -5629,7 +5629,7 @@
         "bodyExample": {
           "templateName": "Wholesaler Products",
           "partnerAccountNumbers": [
-            "SR1607"
+            "12345"
           ]
         }
       },
@@ -5641,7 +5641,7 @@
         "bodyExample": {
           "templateName": "Wholesaler Products",
           "partnerAccountNumbers": [
-            "SR16099"
+            "12345"
           ]
         }
       }
@@ -7289,7 +7289,7 @@
                   "attribute": "Account Number",
                   "operator": "Equal To",
                   "values": [
-                    "SR1234"
+                    "12345"
                   ]
                 },
                 {
@@ -8446,7 +8446,7 @@
         "name": "Rectify order",
         "description": "Use this API to make changes to a subscription created already. This API will essentially allow you to backout the old change and replace it with the new change. For eg if you activated a subscription with a wrong charge, you can rerate to apply the correct charges.",
         "bodyExample": {
-          "accountNumber": "SR101",
+          "accountNumber": "12345",
           "orderElements": [
             {
               "subscriptionIdentifier": "SUB102-VoicePlan",
@@ -10456,7 +10456,7 @@
                   "attribute": "Account Number",
                   "operator": "Equal To",
                   "values": [
-                    "SR1101"
+                    "12345"
                   ]
                 },
                 {
