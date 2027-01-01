@@ -53,6 +53,7 @@ export const SERVER_INSTRUCTIONS = [
   'Use account_summary for "what is going on with this customer" rather than chaining calls.',
   'Account closure is restricted to authorized users and cancels all subscriptions. Use validate_order to check new subscription lines without placing an order.',
   'Enter new subscription lines as orders in Omni.',
+  'This connector blocks payment posting, order creation, bill-now and invoice modification; do not retry them through another operation.',
 ].join(' ');
 
 export interface CreateServerOptions {

@@ -64,7 +64,8 @@ export type RefusalReason =
   | 'confirmation_mismatch'
   | 'confirmation_already_used'
   | 'balance_confirmation_required'
-  | 'account_check_refused';
+  | 'account_check_refused'
+  | 'operation_blocked';
 
 export class RefusalError extends Error {
   constructor(

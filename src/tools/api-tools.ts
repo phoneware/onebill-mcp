@@ -5,6 +5,7 @@ import { logger } from '../utils/logger.js';
 import { createHash } from 'node:crypto';
 import { OPERATIONS, lookupOperation, searchOperations, buildOperationPath, type ApiOperation } from '../api/catalog.js';
 import { accountCheck } from '../api/account-check.js';
+import { assertAllowed } from '../api/blocked.js';
 import { normalizeResponseSnapshot } from '../api/snapshot.js';
 import { redactSensitive, validateWriteInput, validateFreeTextReason } from '../api/redact.js';
 import type { ConfirmationService } from '../api/confirmation.js';
@@ -90,6 +91,7 @@ function reasonFor(args: Record<string, JsonValue>): string {
 
 async function prepare(client: OneBillClient, args: Record<string, JsonValue>, operation: ApiOperation) {
   const request = requestArgs(client, args, operation);
+  assertAllowed(operation.method, request.path, request.body);
   validateWriteInput({ path_params: args.path_params, query: request.query, body: request.body, reason: args.reason });
   const reason = reasonFor(args);
   const facts = await accountCheck(client, operation.method, request.path);
@@ -177,7 +179,7 @@ export function buildApiTools(env: NodeJS.ProcessEnv, confirmation?: Confirmatio
   };
   const preview: ToolDefinition = {
     name: 'preview_onebill_change', title: 'Preview a OneBill change', readOnly: true,
-    description: 'Preview a documented change, inspect account effects and receive a short-lived confirmation token. Sends no write.',
+    description: 'Preview a documented change, inspect account effects and receive a short-lived confirmation token. Sends no write. Payment posting, order creation, bill-now and invoice modification are blocked.',
     inputSchema: { type: 'object', properties: writeProperties, required: ['operation_id', 'reason'] },
     handler: async (client, args) => {
       if (!enabled || !confirmation) throw new Error('OneBill writes are disabled or confirmation storage is unavailable.');
