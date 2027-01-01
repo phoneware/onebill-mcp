@@ -191,43 +191,6 @@ describe('authenticated requests', () => {
   });
 });
 
-describe('invoice modification', () => {
-  it('reprint keeps the number but not the dates', async () => {
-    const { adapter, seen } = stub(200, {});
-    const client = new OneBillClient({ ...CONFIG, adapter });
-
-    await client.modifyInvoice('INV-1', 'reprint');
-
-    const body = seen[0].data as string;
-    const parsed = JSON.parse(body);
-    expect(parsed.modificationType).toBe('reprint');
-    expect(parsed.retainInvoiceNumber).toBe(true);
-    expect(parsed.retainDueDate).toBe(false);
-    expect(parsed.retainInvoiceDate).toBe(false);
-  });
-
-  it('regenerate preserves the whole envelope', async () => {
-    const { adapter, seen } = stub(200, {});
-    const client = new OneBillClient({ ...CONFIG, adapter });
-
-    await client.modifyInvoice('INV-1', 'regenerate');
-
-    const parsed = JSON.parse(seen[0].data as string);
-    expect(parsed.modificationType).toBe('regenerate');
-    expect(parsed.retainInvoiceNumber).toBe(true);
-    expect(parsed.retainDueDate).toBe(true);
-    expect(parsed.retainInvoiceDate).toBe(true);
-    expect(parsed.retainPreviousDue).toBe(true);
-  });
-
-  it('lets the caller override a retain flag', async () => {
-    const { adapter, seen } = stub(200, {});
-    const client = new OneBillClient({ ...CONFIG, adapter });
-    await client.modifyInvoice('INV-1', 'regenerate', { dueDate: false });
-    expect(JSON.parse(seen[0].data as string).retainDueDate).toBe(false);
-  });
-});
-
 describe('a web page where data was expected', () => {
   const session = { accessToken: 'ob-token' } as never;
   const loginPage = '<!-- OneBill Login Page  -->\n\n\n<!DOCTYPE html>\n<html lang="en"><head></head></html>';

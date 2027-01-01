@@ -81,6 +81,11 @@ Closing a subscriber cancels its subscriptions; reopening the account is documen
 whether that restores subscriptions is not. Enter new subscription lines as orders in Omni
 when appropriate. `validate_order` checks an order without placing it.
 
+Payment posting, order creation, bill-now and invoice modification are blocked for every
+caller, whatever `ONEBILL_ENABLE_WRITES` says. The block is matched on method and endpoint
+(`src/api/blocked.ts`). A quote update is sent only with `orderState` 1002, 1009 or 1022,
+because any other state can turn the quote into an order.
+
 ## Development
 
 ```bash

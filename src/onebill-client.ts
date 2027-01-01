@@ -26,6 +26,7 @@ import type {
   SubscriberSearch,
 } from './types.js';
 import { OneBillError } from './types.js';
+import { assertAllowed } from './api/blocked.js';
 import { logger } from './utils/logger.js';
 
 /** The most pages one all-pages read will fetch: a runaway loop must not hammer OneBill. */
@@ -460,6 +461,7 @@ export class OneBillClient {
     } = {},
   ): Promise<T> {
     if (!path.startsWith('/')) path = `/${path}`;
+    assertAllowed(method, path, options.body);
 
     const query = options.query
       ? Object.entries(options.query)
@@ -541,28 +543,6 @@ export class OneBillClient {
     }
   }
 
-  /**
-   * A write whose HTTP 200 can still be a refusal: OneBill reports validation failures inside the
-   * body. Without this a rejected payment or order reads as success to the model.
-   */
-  private async write<T = JsonValue>(
-    method: Method,
-    path: string,
-    body: unknown,
-  ): Promise<T> {
-    const response = await this.request<T>(method, path, { body });
-    const refusals = inBandRefusals(response);
-    // Every successful write answers status "OK"; anything else is a refusal, even with no detail.
-    const status = (response as { status?: unknown } | null)?.status;
-    if (refusals.length === 0 && typeof status === 'string' && status !== 'OK' && status !== 'Success') {
-      refusals.push(`status ${status}`);
-    }
-    if (refusals.length > 0) {
-      throw new OneBillError(`OneBill refused ${method} ${path}: ${refusals.join('; ')}`, 200, path, response);
-    }
-    return response;
-  }
-
   // -------------------------------------------------------------------------
   // Subscribers
   // -------------------------------------------------------------------------
@@ -628,88 +608,13 @@ export class OneBillClient {
     });
   }
 
-  /**
-   * Reprint or regenerate an invoice.
-   *
-   * Both are real, customer-visible operations: depending on tenant
-   * configuration a reprint can re-send the invoice email, and a regenerate
-   * rebuilds the document from current data. Neither is a read.
-   */
-  modifyInvoice(
-    invoiceNumber: string,
-    modificationType: 'reprint' | 'regenerate',
-    retain: {
-      invoiceNumber?: boolean;
-      dueDate?: boolean;
-      invoiceDate?: boolean;
-      autoPayDate?: boolean;
-      previousDue?: boolean;
-    } = {},
-  ): Promise<JsonValue> {
-    // Reprint defaults to preserving only the number; regenerate preserves the
-    // whole envelope so the customer sees the same dates on a corrected bill.
-    const isRegenerate = modificationType === 'regenerate';
-    return this.write('PUT', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}/modify`, {
-      modificationType,
-      retainInvoiceNumber: retain.invoiceNumber ?? true,
-      retainDueDate: retain.dueDate ?? isRegenerate,
-      retainInvoiceDate: retain.invoiceDate ?? isRegenerate,
-      retainAutoPayDate: retain.autoPayDate ?? isRegenerate,
-      retainPreviousDue: retain.previousDue ?? isRegenerate,
-    });
-  }
-
-  /** Generate a bill for an account. Creates a real invoice. */
-  generateBill(
-    accountNumber: string,
-    options: { billImmediately?: boolean; invoiceNumber?: string; billGroupId?: string } = {},
-  ): Promise<JsonValue> {
-    return this.write('POST', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}/bill`, {
-      billImmediately: options.billImmediately !== false,
-      ...(options.invoiceNumber === undefined ? {} : { invoiceNumber: options.invoiceNumber }),
-      ...(options.billGroupId === undefined ? {} : { billGroupId: options.billGroupId }),
-    });
-  }
-
-  /**
-   * Record a payment received outside OneBill. Account-level or invoice-level, never both, because
-   * OneBill applies an account-level payment to the oldest open invoice and an invoice-level one to
-   * exactly that invoice. Only CASH and ECHECK are accepted: CC and DIRECT DEBIT can drive a charge
-   * through a payment gateway, which is not what "record this check" means.
-   */
-  postPayment(payment: {
-    method: 'CASH' | 'ECHECK';
-    amount: number;
-    accountNumber?: string;
-    invoiceNumber?: string;
-    date?: string;
-    description?: string;
-    referenceNumber?: string;
-  }): Promise<JsonValue> {
-    if ((payment.accountNumber === undefined) === (payment.invoiceNumber === undefined)) {
-      throw new Error('Pass exactly one of account_number (account-level) or invoice_number (invoice-level)');
-    }
-    if (!Number.isFinite(payment.amount) || payment.amount <= 0) {
-      throw new Error('"amount" must be a positive number');
-    }
-    return this.write('POST', '/rest/PaymentService/v1/payment', {
-      paymentMethod: payment.method,
-      paymentAmount: payment.amount,
-      ...(payment.accountNumber === undefined ? {} : { accountNumber: payment.accountNumber }),
-      ...(payment.invoiceNumber === undefined ? {} : { invoiceNumber: payment.invoiceNumber }),
-      ...(payment.date === undefined ? {} : { paymentDate: payment.date }),
-      ...(payment.description === undefined ? {} : { description: payment.description }),
-      ...(payment.referenceNumber === undefined ? {} : { referenceNumber: payment.referenceNumber }),
-    });
-  }
-
   // -------------------------------------------------------------------------
   // Order elements: subscription adds, changes and cancellations
   // -------------------------------------------------------------------------
 
   /**
    * Validate an order without saving it: OneBill's guide says this call commits nothing. The body is
-   * the same one createOrder sends, rebuilt from a closed list of element fields. OneBill answers
+   * what placing the order would send, rebuilt from a closed list of element fields. OneBill answers
    * HTTP 200 with the refusals in `validationResponse`.
    */
   async validateOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
@@ -717,11 +622,6 @@ export class OneBillClient {
       body: orderBody(accountNumber, elements),
       idempotent: true,
     });
-  }
-
-  /** Place an order. The caller validates first; this sends the same closed-field body to the order service. */
-  async createOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
-    return this.write('POST', '/rest/OrderService/v1/order', orderBody(accountNumber, elements));
   }
 
   // -------------------------------------------------------------------------
