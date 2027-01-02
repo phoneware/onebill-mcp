@@ -13,7 +13,7 @@ const BOOK = [
 ];
 
 /** A tenant that filters by date only when told both ends, as OneBill does. */
-function tenant(filters = true) {
+function tenant(filters = true, cap = 1000) {
   return new OneBillClient({
     host: 'https://example.invalid', clientId: 'c', clientSecret: 's', tenantId: 't',
     session: { accessToken: 'token', username: 'alice' },
@@ -21,7 +21,7 @@ function tenant(filters = true) {
       const url = new URL(config.url ?? '', 'https://example.invalid');
       const q = url.searchParams;
       const start = Number(q.get('startCount'));
-      const size = Number(q.get('resultCount'));
+      const size = Math.min(cap, Number(q.get('resultCount')));
       const from = filters ? q.get('fromDate') : null;
       const to = q.get('toDate');
       const all = url.pathname.endsWith('/subscribers')
@@ -40,6 +40,11 @@ describe('invoice totals', () => {
       invoice_count: 3, account_count: 3, total_amount: 50.3, total_due: 50.3,
       by_date: [{ date: '2027-01-02', invoice_count: 3 }],
     });
+  });
+
+  it('totals every row when the server caps a page below what was asked', async () => {
+    const result = await invoiceTotals(tenant(true, 2), { from: '2026-12-02', to: '2027-01-02', includeInvoices: false });
+    expect(result).toMatchObject({ invoice_count: 6, total_amount: 135.5 });
   });
 
   it('refuses to total when OneBill ignores the date filter', async () => {
@@ -79,6 +84,15 @@ describe('invoice detail', () => {
     expect(first.lines.map((line) => [line.accountNumber, line.charge, line.amount])).toEqual([['100', 'Seat', 20], ['100', 'Seat', 5]]);
     expect(invoiceDetail(response, 2, 2)).toMatchObject({ lines: [{ accountNumber: '101', charge: 'Fee', amount: 1 }], next_offset: null });
     expect(first).not.toHaveProperty('payInvoiceURL');
+  });
+});
+
+describe('a single-item invoice', () => {
+  it('reads lists OneBill wrote as bare objects', () => {
+    const detail = invoiceDetail({ invoice: { accountNumber: '100', accountInvoiceElements: {
+      invoiceElements: { invoiceElementName: 'Seat', totalAmount: 25, lineItems: { amount: 20 } },
+    } } });
+    expect(detail.lines).toMatchObject([{ accountNumber: '100', charge: 'Seat', amount: 20 }]);
   });
 });
 

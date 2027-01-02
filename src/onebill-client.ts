@@ -362,6 +362,8 @@ export class OneBillClient {
    * without OSS is normal and never fails the billing sign-in.
    */
   private async ossSignIn(username: string, password: string): Promise<string | undefined> {
+    // Base64 is not protection: the password is only sent over TLS.
+    if (!this.config.host.startsWith('https://')) return undefined;
     const encode = (value: string) => Buffer.from(value, 'utf8').toString('base64');
     try {
       const response = await this.http.request({
@@ -524,6 +526,10 @@ export class OneBillClient {
           ...(options.binary ? { responseType: 'arraybuffer', maxContentLength: MAX_BINARY_BYTES } : {}),
         });
         const ok = response.status >= 200 && response.status < 300;
+        // Refreshing the billing session cannot renew an OSS token, so do not retry or report it as billing's.
+        if (options.ossAuth && response.status === 401) {
+          throw new RefusalError('oss_unavailable', 'The OneBill OSS session has ended. Reconnect this connector to sign in to OSS again.');
+        }
         if (ok && options.binary) {
           const bytes = Buffer.from(response.data);
           if (bytes.length > MAX_BINARY_BYTES) {
@@ -559,7 +565,7 @@ export class OneBillClient {
         );
         waitMs = retryAfterMs(response.headers);
       } catch (err) {
-        if (err instanceof OneBillError) throw err;
+        if (err instanceof OneBillError || err instanceof RefusalError) throw err;
         const axiosErr = err as AxiosError;
         failure = new OneBillError(
           `OneBill ${method} ${path} failed: ${axiosErr.message}`,
@@ -681,49 +687,6 @@ export class OneBillClient {
     return this.request('GET', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}`, {
       query: { contentType },
       binary: contentType === 'pdf',
-    });
-  }
-
-  /**
-   * Reprint or regenerate an invoice.
-   *
-   * Both are real, customer-visible operations: depending on tenant
-   * configuration a reprint can re-send the invoice email, and a regenerate
-   * rebuilds the document from current data. Neither is a read.
-   */
-  modifyInvoice(
-    invoiceNumber: string,
-    modificationType: 'reprint' | 'regenerate',
-    retain: {
-      invoiceNumber?: boolean;
-      dueDate?: boolean;
-      invoiceDate?: boolean;
-      autoPayDate?: boolean;
-      previousDue?: boolean;
-    } = {},
-  ): Promise<JsonValue> {
-    // Reprint defaults to preserving only the number; regenerate preserves the
-    // whole envelope so the customer sees the same dates on a corrected bill.
-    const isRegenerate = modificationType === 'regenerate';
-    return this.write('PUT', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}/modify`, {
-      modificationType,
-      retainInvoiceNumber: retain.invoiceNumber ?? true,
-      retainDueDate: retain.dueDate ?? isRegenerate,
-      retainInvoiceDate: retain.invoiceDate ?? isRegenerate,
-      retainAutoPayDate: retain.autoPayDate ?? isRegenerate,
-      retainPreviousDue: retain.previousDue ?? isRegenerate,
-    });
-  }
-
-  /** Generate a bill for an account. Creates a real invoice. */
-  generateBill(
-    accountNumber: string,
-    options: { billImmediately?: boolean; invoiceNumber?: string; billGroupId?: string } = {},
-  ): Promise<JsonValue> {
-    return this.write('POST', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}/bill`, {
-      billImmediately: options.billImmediately !== false,
-      ...(options.invoiceNumber === undefined ? {} : { invoiceNumber: options.invoiceNumber }),
-      ...(options.billGroupId === undefined ? {} : { billGroupId: options.billGroupId }),
     });
   }
 

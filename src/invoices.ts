@@ -7,6 +7,7 @@
  */
 
 import type { OneBillClient } from './onebill-client.js';
+import { nodes } from './subscription-report.js';
 import type { JsonValue } from './types.js';
 
 const PAGE_SIZE = 1000;
@@ -64,7 +65,8 @@ function day(value: string): string {
 
 async function invoicesBetween(client: OneBillClient, from: string, to: string): Promise<InvoiceRow[]> {
   const invoices = new Map<string, InvoiceRow>();
-  for (let offset = 0; ; offset += PAGE_SIZE) {
+  // Only an empty page ends the scan: a server-side row cap must not read as the last page.
+  for (let offset = 0; ; ) {
     if (offset >= MAX_ROWS) throw new Error('That range holds too many invoices to total. Narrow the dates.');
     const page = list(await client.getInvoicesByDate(from, to, { offset, limit: PAGE_SIZE }), 'invoice');
     for (const row of page) {
@@ -75,8 +77,16 @@ async function invoicesBetween(client: OneBillClient, from: string, to: string):
       }
       invoices.set(invoice.invoiceNumber, invoice);
     }
-    if (page.length < PAGE_SIZE) return [...invoices.values()];
+    if (page.length === 0) return [...invoices.values()];
+    offset += page.length;
   }
+}
+
+/** Amounts in different currencies are never added together. */
+function requireOneCurrency(invoices: InvoiceRow[]): string | null {
+  const currencies = [...new Set(invoices.map((invoice) => invoice.currency))];
+  if (currencies.length > 1) throw new Error(`These invoices mix currencies (${currencies.join(', ')}), so they cannot be added up.`);
+  return currencies[0] ?? null;
 }
 
 const cents = (amount: number): number => Math.round(amount * 100);
@@ -117,7 +127,7 @@ export async function invoiceTotals(
   const result = {
     from_date: from,
     to_date: to,
-    currencies: [...new Set(invoices.map((invoice) => invoice.currency))],
+    currency: requireOneCurrency(invoices),
     ...sum(invoices),
     by_date: [...groups(invoices, (invoice) => invoice.date)].sort(([a], [b]) => a.localeCompare(b))
       .map(([date, group]) => ({ date, ...sum(group) })),
@@ -144,13 +154,14 @@ export async function invoiceTotals(
 /** Company name by account number, for every account the signed-in user can see. */
 async function accountNames(client: OneBillClient): Promise<Map<string, string>> {
   const names = new Map<string, string>();
-  for (let offset = 0; offset < MAX_ROWS; offset += PAGE_SIZE) {
+  for (let offset = 0; offset < MAX_ROWS; ) {
     const page = list(await client.listSubscribers({ offset, limit: PAGE_SIZE }), 'subscriber');
     for (const row of page) {
       const name = row.companyName ?? row.accountName;
       if (typeof row.accountNumber === 'string' && typeof name === 'string') names.set(row.accountNumber, name);
     }
-    if (page.length < PAGE_SIZE) break;
+    if (page.length === 0) break;
+    offset += page.length;
   }
   return names;
 }
@@ -169,6 +180,7 @@ export async function compareBillingRuns(
   if (currentDate === previousDate) throw new Error('The two runs must be different invoice dates.');
   const current = await invoicesBetween(client, currentDate, currentDate);
   const previous = await invoicesBetween(client, previousDate, previousDate);
+  requireOneCurrency([...current, ...previous]);
   const now = groups(current, (invoice) => invoice.accountNumber);
   const before = groups(previous, (invoice) => invoice.accountNumber);
   const total = (group: InvoiceRow[] | undefined) => (group ?? []).reduce((acc, invoice) => acc + cents(invoice.amount), 0);
@@ -214,16 +226,12 @@ export async function compareBillingRuns(
 const HEADER_FIELDS = ['invoiceNumber', 'accountNumber', 'invoiceDate', 'invoiceDuedate', 'cycleStart', 'cycleEnd', 'currency'];
 const SECTION_FIELDS = ['accountSummary', 'enhancedAccountSummary', 'arEvents'];
 
-function rows(value: unknown): Row[] {
-  return Array.isArray(value) ? value.filter(isRow) : [];
-}
-
 /** One row per charge line, across the account and any sub-accounts it pays for. */
 function chargeLines(accounts: unknown, account: unknown, lines: Row[]): Row[] {
-  for (const node of rows(accounts)) {
+  for (const node of nodes(accounts)) {
     const owner = node.accountNumber ?? account;
-    for (const element of rows(node.invoiceElements)) {
-      const items = rows(element.lineItems);
+    for (const element of nodes(node.invoiceElements)) {
+      const items = nodes(element.lineItems);
       for (const item of items.length ? items : [element]) {
         lines.push({
           accountNumber: owner ?? null,
@@ -245,7 +253,7 @@ function chargeLines(accounts: unknown, account: unknown, lines: Row[]): Row[] {
 /** OneBill's invoice detail runs to megabytes; keep the header, the summaries and a page of charge lines. */
 export function invoiceDetail(response: JsonValue, offset?: number, limit?: number) {
   const invoice = isRow(response) ? response.invoice : undefined;
-  if (!isRow(invoice) || !Array.isArray(invoice.accountInvoiceElements)) {
+  if (!isRow(invoice) || nodes(invoice.accountInvoiceElements).length === 0) {
     throw new Error('Unrecognized OneBill invoice detail response.');
   }
   const pick = (keys: string[]) => Object.fromEntries(keys.filter((key) => invoice[key] !== undefined).map((key) => [key, invoice[key]]));

@@ -231,7 +231,10 @@ export function buildApiTools(env: NodeJS.ProcessEnv, confirmation?: Confirmatio
         const response = await client.request(operation.method, request.path, { query: request.query, body: request.body });
         const errors = inBandRefusals(response);
         const status = response && typeof response === 'object' && !Array.isArray(response) ? response.status : undefined;
-        const outcome = errors.length || (typeof status === 'string' && !['OK', 'Success'].includes(status)) ? 'refused' : 'applied';
+        // A blank or unstructured 200 says nothing about whether the change happened.
+        const answered = response !== null && typeof response === 'object';
+        const outcome = errors.length || (typeof status === 'string' && !['OK', 'Success'].includes(status)) ? 'refused'
+          : answered ? 'applied' : 'unknown';
         logger.info('OneBill change outcome', { confirmationId: id, outcome, durationMs: Date.now() - started });
         return { outcome, response: redactSensitive(response) };
       } catch (error) {
