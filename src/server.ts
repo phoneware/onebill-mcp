@@ -51,9 +51,9 @@ export const SERVER_INSTRUCTIONS = [
   'Two facts that explain most billing disputes: payments apply to the oldest outstanding invoice regardless of customer intent,',
   'and collections is not balance-sensitive, so a one cent residual runs the full notice cycle to suspension.',
   'Use account_summary for "what is going on with this customer" rather than chaining calls.',
+  'For what a billing run totalled use invoice_totals with its invoice date, and compare_billing_runs for what changed between two runs; do not add up list_invoices account by account.',
   'Account closure is restricted to authorized users and cancels all subscriptions. Use validate_order to check new subscription lines without placing an order.',
   'Enter new subscription lines as orders in Omni.',
-  'This connector blocks payment posting, order creation, bill-now and invoice modification; do not retry them through another operation.',
 ].join(' ');
 
 export interface CreateServerOptions {

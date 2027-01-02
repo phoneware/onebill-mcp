@@ -41,6 +41,8 @@ export interface OneBillSession {
   /** Epoch ms. Undefined when OneBill omits expires_in. */
   expiresAt?: number;
   username: string;
+  /** OSS (device management) bearer, present only when OneBill accepted an OSS sign-in too. */
+  ossAccessToken?: string;
 }
 
 export interface PageOptions {
@@ -65,7 +67,7 @@ export type RefusalReason =
   | 'confirmation_already_used'
   | 'balance_confirmation_required'
   | 'account_check_refused'
-  | 'operation_blocked';
+  | 'oss_unavailable';
 
 export class RefusalError extends Error {
   constructor(

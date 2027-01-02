@@ -63,10 +63,37 @@ describe('redactSensitive', () => {
     });
   });
 
-  it('masks payment identifiers under container keys and long numeric values', () => {
-    expect(redactSensitive({ card: { number: '12345' }, bank: { account: '12345' }, errorCode: 123456789 })).toEqual({
-      card: { number: REDACTED }, bank: { account: REDACTED }, errorCode: REDACTED,
+  it('masks payment identifiers under container keys and card numbers wherever they appear', () => {
+    expect(redactSensitive({ card: { number: '12345' }, bank: { account: '12345' }, memo: 'paid 4111-1111-1111-1111', ref: 4111111111111111 })).toEqual({
+      card: { number: REDACTED }, bank: { account: REDACTED }, memo: REDACTED, ref: REDACTED,
     });
+  });
+
+  it('keeps the billing values that answer questions and address later calls', () => {
+    const row = {
+      invoiceNumber: 'IN-PW10005938', orderName: 'OB-PW10000042', elementId: '2118014964408031356', id: 2116546215419406,
+      invoiceDate: '2026-12-02T00:00:00-08:00', quantity: '21.0000000000', value: '6025550147', externalReference: '10000000042',
+      name: 'Basic Inbound Fax-Retail', helptext: 'RPP Account Number', description: 'Seats <10 per site',
+      charge: 'SUB2706-Simple/Basic/Adv User Calling Plan-PHNW',
+      message: 'Invoice IN-PW10005938 dated 2026-12-02 is paid', product: 'Password Reset Fee',
+    };
+    expect(redactSensitive(row)).toEqual(row);
+  });
+
+  it('still withholds credentials and labelled financial numbers in free text', () => {
+    for (const text of [
+      'Authorization: Basic dXNlcjpwYXNz',
+      'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.c2lnbmF0dXJl',
+      'key 9f8c2b7a1d4e4c0fa3b6d5e7f1029384',
+      'Call https://billing.example.com/registration.do?token=e7e1e838-5662-4c47',
+      'Account number is 12345678',
+      'IBAN GB33BUKB20201555555555',
+      'Invalid password hunter2',
+      "secret 'abc' rejected",
+      'card 4111  1111\t1111  1111',
+    ]) expect(redactSensitive(text)).toBe(REDACTED);
+    expect(redactSensitive({ memo: 'refund to 123456789', errorMessage: 'rejected 021000021' }))
+      .toEqual({ memo: REDACTED, errorMessage: REDACTED });
   });
 
   it('rejects unsafe structured input and redaction placeholders', () => {

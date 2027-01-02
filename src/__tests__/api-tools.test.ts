@@ -31,6 +31,9 @@ function harness() {
   } };
 }
 
+const DEVICE_SEARCH = 'get_proactive_api_devicemanagement_by_tenant_by_devicetype_by_customerid_by_devicestate_by_itemsperpage_by_carton_by_locationcode_by_currentpage_by_partneraccountnumber';
+const DEVICE_PARAMS = { deviceType: '', customerId: '', deviceState: '', itemsPerPage: '5', carton: '', locationCode: '', currentPage: '', partnerAccountNumber: '' };
+
 describe('documented OneBill writes', () => {
   it('previews a closure and sends exactly one delete after confirmation', async () => {
     const h = harness();
@@ -182,9 +185,11 @@ describe('documented OneBill writes', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain(account);
     log.mockRestore();
   });
-  it('reports that OSS sign-in is not connected instead of pretending to execute', async () => {
+  it('sends nothing to OSS when the sign-in has no OSS access, and says so', async () => {
     const h = harness();
-    await expect(h.tool('call_onebill_api').handler(h.client, { operation_id: 'post_proactive_authentication_login' })).rejects.toThrow(/not connected/);
+    const call = h.tool('call_onebill_api');
+    expect(await call.handler(h.client, { operation_id: 'post_proactive_authentication_login' })).toEqual({ ossSignedIn: false });
+    await expect(call.handler(h.client, { operation_id: DEVICE_SEARCH, path_params: DEVICE_PARAMS })).rejects.toThrow(/did not accept this sign-in for OSS/);
     expect(h.requests).toHaveLength(0);
   });
   it('refuses card data before any upstream mutation', async () => {

@@ -22,15 +22,47 @@ function sensitive(key: string): boolean {
   return name.includes('password') || name.endsWith('token') || SENSITIVE_KEYS.includes(name);
 }
 
-// Free text has no schema. Withhold markup, credential labels, long numeric
-// identifiers and token-shaped runs rather than trying to repair an unknown format.
+/** An issuer prefix (Visa, Mastercard, Amex, Discover, Diners, JCB) and a valid Luhn check digit. */
+function cardNumber(digits: string): boolean {
+  if (digits.length < 13 || digits.length > 19 || !/^(?:[3-6]|2[2-7])/.test(digits)) return false;
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    const digit = Number(digits[digits.length - 1 - i]) * (i % 2 ? 2 : 1);
+    sum += digit > 9 ? digit - 9 : digit;
+  }
+  return sum % 10 === 0;
+}
+
+/** True when a run of digits in the text passes as a payment card number. */
+export function holdsCardNumber(text: string): boolean {
+  return [...text.matchAll(/\d(?:[\s-]*\d){12,}/g)].some((run) => cardNumber(run[0].replace(/\D/g, '')));
+}
+
+// Free text has no schema. Withhold markup, credentials that carry a value, labelled financial
+// numbers, card numbers and token-shaped runs. Dates, invoice and order numbers, IDs and phone
+// numbers are ordinary billing data and must survive: later calls are made with them.
 function safeText(text: string): boolean {
-  if (/[<>\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) return false;
-  if (/(?:bearer|basic\s+|password|passwd|passphrase|credential|authorization|cookie|token|api[\s_-]*key|secret|card[\s_-]*(?:number|no)|cvv|cvc|bank[\s_-]*(?:account|number|routing)|account[\s_-]*(?:number|no)|routing[\s_-]*(?:number|no)|iban)/i.test(text)) return false;
-  if (/(?:\d[\s-]*){8,}/.test(text)) return false;
-  // Long mixed opaque strings commonly carry API keys, JWTs or account data.
-  if (/\b(?=[A-Za-z0-9_+/=.\-]{24,}\b)(?=[A-Za-z0-9_+/=.\-]*[A-Za-z])(?=[A-Za-z0-9_+/=.\-]*\d)[A-Za-z0-9_+/=.\-]+\b/.test(text)) return false;
+  if (/<\/?[A-Za-z!?]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) return false;
+  if (/\bbearer\s+\S{8,}|\bbasic\s+(?=[A-Za-z0-9+/]*(?:\d|[a-z][A-Z]|=))[A-Za-z0-9+/]{8,}/i.test(text)) return false;
+  if (/(?:password|passwd|passphrase|credential|authorization|cookie|token|api[\s_-]*key|secret)s?\s*(?:[:=]|\bis\b)\s*\S/i.test(text)) return false;
+  // Quoted or password-shaped values with no delimiter ("password hunter2"); not "Password Reset Fee".
+  if (/(?:password|passwd|passphrase|secret)\s+(?:of\s+)?(?:['"]\S|(?=\S*[\d!@#$%^*])\S{4,})/i.test(text)) return false;
+  if (/(?:(?:card|routing)[\s_-]*(?:number|no)|bank[\s_-]*(?:account|number|routing)(?:[\s_-]*(?:number|no))?|account[\s_-]*(?:number|no)|cvv2?|cvc2?)\b\W{0,3}(?:is\s+)?\d{3,}|\biban\b\W{0,3}[A-Z]{2}\d{2}/i.test(text)) return false;
+  if (holdsCardNumber(text)) return false;
+  // Long opaque strings commonly carry API keys or JWTs. A product code such as
+  // "SUB1621-Simple/Basic/Adv" is just as long but is built from words and short numbers.
+  for (const [run] of text.matchAll(/[A-Za-z0-9_+/=.\-]{24,}/g)) {
+    if (run.split(/[_+/=.\-]/).some((part) => part.length >= 12 && /[A-Za-z]/.test(part) && /\d/.test(part))) return false;
+  }
   return true;
+}
+
+/** Notes and messages are where someone types a bank number with no label. */
+const NOTE_KEY = /(?:memo|note|comment|remark|message|narration)s?$/;
+
+/** A bare run of eight or more digits, once dates are set aside. Invoice and order numbers carry a prefix. */
+function holdsBareNumber(text: string): boolean {
+  return /(?<![\w-])\d(?:[ -]?\d){7,}(?![\w-])/.test(text.replace(/\d{4}-\d{2}-\d{2}/g, ''));
 }
 
 /** Validate text destined for a preview or audit record, without silently changing its meaning. */
@@ -44,8 +76,8 @@ export function validateFreeTextReason(reason: string): string {
 
 /** Redact recursively without mutating the original. Never log the original body. */
 export function redactSensitive(value: unknown): unknown {
-  function redact(field: unknown, payInfo = false, paymentContext = false): unknown {
-    if (Array.isArray(field)) return field.map((item) => redact(item, payInfo, paymentContext));
+  function redact(field: unknown, payInfo = false, paymentContext = false, note = false): unknown {
+    if (Array.isArray(field)) return field.map((item) => redact(item, payInfo, paymentContext, note));
     if (typeof field === 'string') {
       if (/^\s*[\[{\"]/.test(field)) {
         try {
@@ -54,9 +86,9 @@ export function redactSensitive(value: unknown): unknown {
           return REDACTED;
         }
       }
-      return payInfo || !safeText(field) ? REDACTED : field;
+      return payInfo || !safeText(field) || (note && holdsBareNumber(field)) ? REDACTED : field;
     }
-    if (typeof field === 'number' && Math.abs(field) >= 10_000_000) return REDACTED;
+    if (typeof field === 'number' && cardNumber(String(Math.abs(field)))) return REDACTED;
     if (field === null || typeof field !== 'object') return payInfo && field !== null ? REDACTED : field;
     const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     const withheld: string[] = [];
@@ -71,7 +103,7 @@ export function redactSensitive(value: unknown): unknown {
         // A customer account identifier is not a bank account number.
         result[key] = item;
       } else {
-        result[key] = redact(item, normalized === 'payinfo', paymentContext || ['card', 'creditcard', 'debitcard', 'bank', 'bankaccount'].includes(normalized));
+        result[key] = redact(item, normalized === 'payinfo', paymentContext || ['card', 'creditcard', 'debitcard', 'bank', 'bankaccount'].includes(normalized), NOTE_KEY.test(normalized));
       }
     }
     if (payInfo && withheld.length) result.withheld_fields = withheld;

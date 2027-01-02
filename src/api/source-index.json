@@ -963,7 +963,7 @@
     "system": "bss",
     "folder": "Payments/Delete Payment Profile",
     "name": "Delete Payment Profile",
-    "operationId": "delete_paymentservice_payment_by_accountnumber_payinfo__paymentprofileid_"
+    "operationId": "delete_paymentservice_payment_by_accountnumber_payinfo_by_paymentprofileid"
   },
   {
     "sourceId": "4899feb3-d5e2-4466-98f3-7bb5916f34a3",
