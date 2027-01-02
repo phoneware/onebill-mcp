@@ -20,6 +20,8 @@ function fakeClient(overrides: Partial<Record<keyof OneBillClient, unknown>> = {
     searchUsers: vi.fn().mockResolvedValue({ users: [] }),
     request: vi.fn().mockResolvedValue({ raw: true }),
     getSubscriptions: vi.fn().mockResolvedValue({ status: 'OK', subscriptions: [] }),
+    modifyInvoice: vi.fn().mockResolvedValue({ done: true }),
+    generateBill: vi.fn().mockResolvedValue({ invoiceNumber: 'INV-9' }),
     ...overrides,
   } as unknown as OneBillClient;
 }

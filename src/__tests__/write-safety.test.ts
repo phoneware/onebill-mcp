@@ -48,6 +48,17 @@ describe('orders', () => {
 });
 
 describe('in-band refusals', () => {
+  it('turns an HTTP 200 whose validationResponse refuses into an error', async () => {
+    const refusal = { validationResponse: { successful: false, validationErrorInfo: [{ code: 'P1', message: 'Invoice already paid' }] } };
+    const { client } = scripted([{ status: 200, data: refusal }]);
+    await expect(client.postPayment({ method: 'CASH', amount: 5, invoiceNumber: 'IN-1' })).rejects.toThrow(/Invoice already paid/);
+  });
+
+  it('treats a write answered with any status but OK as a refusal', async () => {
+    const { client } = scripted([{ status: 200, data: { status: 'FAILED' } }]);
+    await expect(client.postPayment({ method: 'CASH', amount: 5, invoiceNumber: 'IN-1' })).rejects.toThrow(/status FAILED/);
+  });
+
   it('reads a clean body as no refusals', () => {
     expect(inBandRefusals({ validationResponse: { successful: true } })).toEqual([]);
     expect(inBandRefusals({ orderNumber: 'ORD-1' })).toEqual([]);
@@ -84,7 +95,7 @@ describe('retry', () => {
 
   it('never retries a write, even on a 503, because it could apply twice', async () => {
     const { client, seen } = scripted([{ status: 503 }, { status: 200 }]);
-    await expect(client.request('PUT', '/rest/SubscriberService/v1/subscribers/2938/suspend')).rejects.toMatchObject({ status: 503 });
+    await expect(client.postPayment({ method: 'CASH', amount: 5, accountNumber: '2938' })).rejects.toMatchObject({ status: 503 });
     expect(seen).toHaveLength(1);
   });
 

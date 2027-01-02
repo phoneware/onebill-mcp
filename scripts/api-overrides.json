@@ -33,6 +33,6 @@
     { "id": "prose-oauth-token", "system": "bss", "method": "POST", "path": "/oauth/token", "name": "OAuth token", "folder": "Authentication", "reason": "Documented in the developer guide authentication prose." },
     { "id": "example-list-partners", "system": "bss", "method": "GET", "path": "/rest/PartnerService/v1/partners", "name": "List partners", "folder": "Partners", "reason": "The Get Partner entry includes a list partners example." },
     { "id": "example-order-validation-metadata", "system": "bss", "method": "GET", "path": "/rest/RuleService/v1/rules/OrderValidation/metadata", "name": "Order validation rule metadata", "folder": "Rules", "reason": "Documented in the OrderValidation example." },
-    { "id": "prose-oss-login", "system": "oss", "method": "POST", "path": "/proactive/rest/authentication/login", "name": "OSS login", "folder": "Authentication", "reason": "Documented in OSS guide authentication prose; execution is unavailable until OSS authentication is connected." }
+    { "id": "prose-oss-login", "system": "oss", "method": "POST", "path": "/proactive/rest/authentication/login", "name": "OSS login", "folder": "Authentication", "reason": "Documented in OSS guide authentication prose. Sign-in happens when this connector is connected; calling it reports whether OSS accepted the user." }
   ]
 }

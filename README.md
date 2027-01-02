@@ -61,7 +61,9 @@ Read tools, always available:
 | `find_subscriber` | "What is Acme's account number?" Search by name, number, email |
 | `get_subscriber` | Full account detail: contacts, addresses, status, billing config |
 | `list_invoices` | Invoices for an account, for balance and history questions (`all_pages` reads every page) |
-| `get_invoice` | One invoice, as XML (line items) or PDF (the document) |
+| `get_invoice` | One invoice: dates, account summary, payments and charge lines (paged), or the PDF |
+| `invoice_totals` | Total invoiced on a date or date range: count, amount, amount still due, by date and status |
+| `compare_billing_runs` | One invoice date against another: both totals, largest changes, new and missing accounts |
 | `list_documents` | Invoices, statements, and the collections notices before a suspension |
 | `list_orders` | Orders for one account, or for all visible accounts with `all_accounts: true` |
 | `subscription_report` | Every subscription on an account with product code, price plan code (the USOC), quantity, status and recurring price, plus totals by plan, in one call |
@@ -81,10 +83,16 @@ Closing a subscriber cancels its subscriptions; reopening the account is documen
 whether that restores subscriptions is not. Enter new subscription lines as orders in Omni
 when appropriate. `validate_order` checks an order without placing it.
 
-Payment posting, order creation, bill-now and invoice modification are blocked for every
-caller, whatever `ONEBILL_ENABLE_WRITES` says. The block is matched on method and endpoint
-(`src/api/blocked.ts`). A quote update is sent only with `orderState` 1002, 1009 or 1022,
-because any other state can turn the quote into an order.
+Every operation in the two published developer guides is reachable through `search_onebill_api`
+and the `call`, `preview` and `execute` tools; `src/__tests__/api-coverage.test.ts` drives each
+one. OSS (device management) has its own sign-in, made when the connector is connected, and
+works only for a user OneBill has granted OSS access.
+
+Responses keep dates, IDs, invoice and order numbers and phone numbers. Passwords, tokens,
+card and bank-number fields, card numbers in text and labelled financial numbers are masked.
+
+The invoice date filter (`fromDate` and `toDate` on the invoice list) is not in the developer
+guide. OneBill ignores it unless both are given, so the totals refuse rows outside the range.
 
 ## Development
 

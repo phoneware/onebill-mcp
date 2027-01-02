@@ -13,6 +13,7 @@
 import { inBandRefusals, readAllPages, type OneBillClient, type OrderElement } from '../onebill-client.js';
 import type { JsonValue, OneBillSession } from '../types.js';
 import { subscriptionReport } from '../subscription-report.js';
+import { compareBillingRuns, invoiceDetail, invoiceTotals } from '../invoices.js';
 import { buildApiTools } from './api-tools.js';
 import type { ConfirmationService } from '../api/confirmation.js';
 
@@ -219,22 +220,76 @@ const READ_TOOLS: ToolDefinition[] = [
     name: 'get_invoice',
     title: 'Get one invoice',
     description:
-      'One invoice by invoice number. Defaults to the XML representation, which carries the line items; ' +
-      'ask for pdf when the customer needs the document itself.',
+      'One invoice by invoice number: dates, account summary, payments and one row per charge line. Large invoices ' +
+      'page through their lines with offset and limit. Ask for pdf when the customer needs the document itself.',
     inputSchema: {
       type: 'object',
       properties: {
         invoice_number: str('Invoice number'),
-        format: str('xml (default, has line items) or pdf'),
+        format: str('json (default, has line items) or pdf'),
+        offset: int('Zero-based first charge line, default 0', 0),
+        limit: int('Max charge lines, default 200, at most 500', 200),
       },
       required: ['invoice_number'],
     },
     readOnly: true,
+    handler: async (client, args) => {
+      const number = requireString(args, 'invoice_number');
+      if (args.format === 'pdf') return client.getInvoice(number, 'pdf');
+      return invoiceDetail(await client.getInvoice(number), optionalInt(args, 'offset'), optionalInt(args, 'limit'));
+    },
+  },
+  {
+    name: 'invoice_totals',
+    title: 'Total invoiced by date',
+    description:
+      'Total invoiced across every account on one invoice date or a date range: invoice count, amount billed and ' +
+      'amount still due, by date and status. Use this for "what did the billing run total".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from_date: str('First invoice date, YYYY-MM-DD'),
+        to_date: str('Last invoice date, YYYY-MM-DD; default from_date'),
+        include_invoices: { type: 'boolean', description: 'Also list the invoices (number, account, date, amounts)' },
+        offset: int('Zero-based first listed invoice, default 0', 0),
+        limit: int('Max listed invoices, default 100, at most 500', 100),
+      },
+      required: ['from_date'],
+    },
+    readOnly: true,
+    handler: async (client, args) => {
+      const from = requireString(args, 'from_date');
+      return invoiceTotals(client, {
+        from,
+        to: typeof args.to_date === 'string' && args.to_date ? args.to_date : from,
+        includeInvoices: args.include_invoices === true,
+        offset: optionalInt(args, 'offset'),
+        limit: optionalInt(args, 'limit'),
+      });
+    },
+  },
+  {
+    name: 'compare_billing_runs',
+    title: 'Compare two billing runs',
+    description:
+      'Compare the invoices of two invoice dates: both totals, the accounts whose amount changed most, and the ' +
+      'accounts that are new or missing. current_date defaults to the newest invoice date.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        previous_date: str('Invoice date of the earlier run, YYYY-MM-DD'),
+        current_date: str('Invoice date of the later run, YYYY-MM-DD; default the newest invoice date'),
+        top: int('How many of the largest changes to list, default 25, at most 200', 25),
+      },
+      required: ['previous_date'],
+    },
+    readOnly: true,
     handler: async (client, args) =>
-      client.getInvoice(
-        requireString(args, 'invoice_number'),
-        args.format === 'pdf' ? 'pdf' : 'xml',
-      ),
+      compareBillingRuns(client, {
+        previous: requireString(args, 'previous_date'),
+        current: typeof args.current_date === 'string' && args.current_date ? args.current_date : undefined,
+        top: optionalInt(args, 'top'),
+      }),
   },
   {
     name: 'list_documents',

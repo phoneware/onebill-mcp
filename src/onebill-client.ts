@@ -25,8 +25,7 @@ import type {
   PageOptions,
   SubscriberSearch,
 } from './types.js';
-import { OneBillError } from './types.js';
-import { assertAllowed } from './api/blocked.js';
+import { OneBillError, RefusalError } from './types.js';
 import { logger } from './utils/logger.js';
 
 /** The most pages one all-pages read will fetch: a runaway loop must not hammer OneBill. */
@@ -347,11 +346,39 @@ export class OneBillClient {
       expiresAt: data.expires_in ? this.clock() + data.expires_in * 1000 : undefined,
       username,
     };
+    const ossAccessToken = await this.ossSignIn(username, password);
+    if (ossAccessToken) this.session.ossAccessToken = ossAccessToken;
     logger.info('OneBill authentication succeeded', {
       username,
       expiresIn: data.expires_in,
+      oss: ossAccessToken !== undefined,
     });
     return this.session;
+  }
+
+  /**
+   * OneBill OSS has its own sign-in (all three values base64, per its developer guide) and its own
+   * token. Only the sign-in screen ever holds the password, so it is done here. A tenant or user
+   * without OSS is normal and never fails the billing sign-in.
+   */
+  private async ossSignIn(username: string, password: string): Promise<string | undefined> {
+    const encode = (value: string) => Buffer.from(value, 'utf8').toString('base64');
+    try {
+      const response = await this.http.request({
+        method: 'POST',
+        url: '/proactive/rest/authentication/login',
+        data: { tenantId: encode(this.config.tenantId), username: encode(username), password: encode(password) },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        timeout: 10_000,
+        maxRedirects: 0,
+      });
+      const data = response.data as { status?: unknown; accessToken?: unknown } | undefined;
+      return data?.status === 'Success' && typeof data.accessToken === 'string' && data.accessToken !== ''
+        ? data.accessToken
+        : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** True when there is a session and it is not past its expiry. */
@@ -427,6 +454,8 @@ export class OneBillClient {
       username: session.username,
     };
 
+    // The refresh grant is billing only; the OSS token from sign-in rides along unchanged.
+    if (session.ossAccessToken) newSession.ossAccessToken = session.ossAccessToken;
     this.session = newSession;
     logger.info("OneBill session refresh succeeded", {
       username: newSession.username,
@@ -454,14 +483,17 @@ export class OneBillClient {
       body?: unknown;
       /** A POST that only reads (an order validation), so a transient failure may be retried like a GET. */
       idempotent?: boolean;
-      /** OSS uses the same session token with its tenant-prefixed authorization format. */
+      /** Use the OSS token, with OSS's tenant-prefixed authorization format. */
       ossAuth?: boolean;
       /** Preserve binary document bytes for an MCP embedded resource. */
       binary?: boolean;
     } = {},
   ): Promise<T> {
     if (!path.startsWith('/')) path = `/${path}`;
-    assertAllowed(method, path, options.body);
+    if (options.ossAuth && !this.session?.ossAccessToken) {
+      throw new RefusalError('oss_unavailable',
+        'OneBill did not accept this sign-in for OSS (device management). Nothing was sent. Reconnect once OneBill grants the user OSS access.');
+    }
 
     const query = options.query
       ? Object.entries(options.query)
@@ -485,7 +517,7 @@ export class OneBillClient {
           url,
           data: options.body,
           headers: options.ossAuth
-            ? { ...this.headers(), Authorization: `${this.config.tenantId} ${this.session?.accessToken ?? ''}` }
+            ? { ...this.headers(), Authorization: `${this.config.tenantId} ${this.session!.ossAccessToken}` }
             : this.headers(),
           timeout: retryable ? undefined : 120_000,
           ...(!retryable ? { maxRedirects: 0 } : {}),
@@ -543,6 +575,28 @@ export class OneBillClient {
     }
   }
 
+  /**
+   * A write whose HTTP 200 can still be a refusal: OneBill reports validation failures inside the
+   * body. Without this a rejected payment or order reads as success to the model.
+   */
+  private async write<T = JsonValue>(
+    method: Method,
+    path: string,
+    body: unknown,
+  ): Promise<T> {
+    const response = await this.request<T>(method, path, { body });
+    const refusals = inBandRefusals(response);
+    // Every successful write answers status "OK"; anything else is a refusal, even with no detail.
+    const status = (response as { status?: unknown } | null)?.status;
+    if (refusals.length === 0 && typeof status === 'string' && status !== 'OK' && status !== 'Success') {
+      refusals.push(`status ${status}`);
+    }
+    if (refusals.length > 0) {
+      throw new OneBillError(`OneBill refused ${method} ${path}: ${refusals.join('; ')}`, 200, path, response);
+    }
+    return response;
+  }
+
   // -------------------------------------------------------------------------
   // Subscribers
   // -------------------------------------------------------------------------
@@ -577,6 +631,13 @@ export class OneBillClient {
     });
   }
 
+  /** One page of every account, unfiltered. A search with an empty term answers with no rows. */
+  listSubscribers(page: Required<PageOptions>): Promise<JsonValue> {
+    return this.request('GET', '/rest/SubscriberService/v1/subscribers', {
+      query: { startCount: page.offset, resultCount: page.limit },
+    });
+  }
+
   /** Documents attached to a subscriber: invoices, statements, notices. */
   getSubscriberDocuments(accountNumber: string): Promise<JsonValue> {
     return this.request(
@@ -600,11 +661,101 @@ export class OneBillClient {
     });
   }
 
-  /** One invoice rendered as xml, pdf, or json (the same detail as xml, already parsed). */
-  getInvoice(invoiceNumber: string, contentType: 'xml' | 'pdf' | 'json' = 'xml'): Promise<JsonValue> {
+  /**
+   * One page of every account's invoices dated `fromDate` to `toDate` (YYYY-MM-DD, both inclusive).
+   * The filter is not in the developer guide, and OneBill ignores it unless both ends are given.
+   */
+  getInvoicesByDate(fromDate: string, toDate: string, page: Required<PageOptions>): Promise<JsonValue> {
+    return this.request('GET', '/rest/InvoiceService/v1/invoices', {
+      query: { fromDate, toDate, startCount: page.offset, resultCount: page.limit },
+    });
+  }
+
+  /** The newest invoices on the tenant, OneBill's own order. */
+  getLatestInvoices(limit: number): Promise<JsonValue> {
+    return this.request('GET', '/rest/InvoiceService/v1/invoices', { query: { startCount: 0, resultCount: limit } });
+  }
+
+  /** One invoice as a document (`pdf`) or as its structured detail (`json`). */
+  getInvoice(invoiceNumber: string, contentType: 'pdf' | 'json' = 'json'): Promise<JsonValue> {
     return this.request('GET', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}`, {
       query: { contentType },
       binary: contentType === 'pdf',
+    });
+  }
+
+  /**
+   * Reprint or regenerate an invoice.
+   *
+   * Both are real, customer-visible operations: depending on tenant
+   * configuration a reprint can re-send the invoice email, and a regenerate
+   * rebuilds the document from current data. Neither is a read.
+   */
+  modifyInvoice(
+    invoiceNumber: string,
+    modificationType: 'reprint' | 'regenerate',
+    retain: {
+      invoiceNumber?: boolean;
+      dueDate?: boolean;
+      invoiceDate?: boolean;
+      autoPayDate?: boolean;
+      previousDue?: boolean;
+    } = {},
+  ): Promise<JsonValue> {
+    // Reprint defaults to preserving only the number; regenerate preserves the
+    // whole envelope so the customer sees the same dates on a corrected bill.
+    const isRegenerate = modificationType === 'regenerate';
+    return this.write('PUT', `/rest/InvoiceService/v1/invoices/${encodeURIComponent(invoiceNumber)}/modify`, {
+      modificationType,
+      retainInvoiceNumber: retain.invoiceNumber ?? true,
+      retainDueDate: retain.dueDate ?? isRegenerate,
+      retainInvoiceDate: retain.invoiceDate ?? isRegenerate,
+      retainAutoPayDate: retain.autoPayDate ?? isRegenerate,
+      retainPreviousDue: retain.previousDue ?? isRegenerate,
+    });
+  }
+
+  /** Generate a bill for an account. Creates a real invoice. */
+  generateBill(
+    accountNumber: string,
+    options: { billImmediately?: boolean; invoiceNumber?: string; billGroupId?: string } = {},
+  ): Promise<JsonValue> {
+    return this.write('POST', `/rest/SubscriberService/v1/subscribers/${encodeURIComponent(accountNumber)}/bill`, {
+      billImmediately: options.billImmediately !== false,
+      ...(options.invoiceNumber === undefined ? {} : { invoiceNumber: options.invoiceNumber }),
+      ...(options.billGroupId === undefined ? {} : { billGroupId: options.billGroupId }),
+    });
+  }
+
+  /**
+   * Record a payment received outside OneBill. Account-level or invoice-level, never both, because
+   * OneBill applies an account-level payment to the oldest open invoice and an invoice-level one to
+   * exactly that invoice. Only CASH and ECHECK are accepted: CC and DIRECT DEBIT can drive a charge
+   * through a payment gateway, which is not what "record this check" means.
+   */
+  postPayment(payment: {
+    method: 'CASH' | 'ECHECK';
+    amount: number;
+    accountNumber?: string;
+    invoiceNumber?: string;
+    date?: string;
+    description?: string;
+    referenceNumber?: string;
+  }): Promise<JsonValue> {
+    if ((payment.accountNumber === undefined) === (payment.invoiceNumber === undefined)) {
+      throw new Error('Pass exactly one of account_number (account-level) or invoice_number (invoice-level)');
+    }
+    if (!Number.isFinite(payment.amount) || payment.amount <= 0) {
+      throw new Error('"amount" must be a positive number');
+    }
+    return this.write('POST', '/rest/PaymentService/v1/payment', {
+      paymentMethod: payment.method,
+      paymentAmount: payment.amount,
+      ...(payment.accountNumber === undefined ? {} : { accountNumber: payment.accountNumber }),
+      ...(payment.invoiceNumber === undefined ? {} : { invoiceNumber: payment.invoiceNumber }),
+      ...(payment.date === undefined ? {} : { paymentDate: payment.date }),
+      ...(payment.description === undefined ? {} : { description: payment.description }),
+      ...(payment.referenceNumber === undefined ? {} : { referenceNumber: payment.referenceNumber }),
     });
   }
 
@@ -614,7 +765,7 @@ export class OneBillClient {
 
   /**
    * Validate an order without saving it: OneBill's guide says this call commits nothing. The body is
-   * what placing the order would send, rebuilt from a closed list of element fields. OneBill answers
+   * the same one createOrder sends, rebuilt from a closed list of element fields. OneBill answers
    * HTTP 200 with the refusals in `validationResponse`.
    */
   async validateOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
@@ -622,6 +773,11 @@ export class OneBillClient {
       body: orderBody(accountNumber, elements),
       idempotent: true,
     });
+  }
+
+  /** Place an order. The caller validates first; this sends the same closed-field body to the order service. */
+  async createOrder(accountNumber: string, elements: OrderElement[]): Promise<JsonValue> {
+    return this.write('POST', '/rest/OrderService/v1/order', orderBody(accountNumber, elements));
   }
 
   // -------------------------------------------------------------------------

@@ -45,9 +45,9 @@
     ]
   },
   {
-    "id": "delete_paymentservice_payment_by_accountnumber_payinfo__paymentprofileid_",
+    "id": "delete_paymentservice_payment_by_accountnumber_payinfo_by_paymentprofileid",
     "method": "DELETE",
-    "path": "/rest/PaymentService/v1/payment/{accountNumber}/payinfo/{paymentProfileId} ",
+    "path": "/rest/PaymentService/v1/payment/{accountNumber}/payinfo/{paymentProfileId}",
     "system": "bss",
     "access": "write",
     "pathParams": [
@@ -1106,7 +1106,7 @@
     ],
     "documentsBody": false,
     "notes": [
-      "OSS device access requires a separate OSS session and tenant; execution is unavailable unless connected."
+      "OSS has its own sign-in, made when this connector is connected; it works only for a user OneBill has granted OSS access."
     ],
     "variants": [
       {
@@ -4709,7 +4709,7 @@
     "queryParams": [],
     "documentsBody": false,
     "notes": [
-      "Documented in OSS guide authentication prose; execution is unavailable until OSS authentication is connected."
+      "Documented in OSS guide authentication prose. Sign-in happens when this connector is connected; calling it reports whether OSS accepted the user."
     ],
     "variants": [
       {

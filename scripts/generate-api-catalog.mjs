@@ -51,7 +51,8 @@ function text(value) {
 function pathOf(url) {
   const raw = typeof url === 'string' ? url : url?.raw;
   if (!raw) return '';
-  return raw.replace(/^\{\{[^}]+\}\}/, '').replace(/^https?:\/\/[^/]+/i, '').split('?')[0].replace(/\/$/, '') || '/';
+  // Trimmed: the guide has at least one URL with a trailing space, which no request can match.
+  return raw.replace(/^\{\{[^}]+\}\}/, '').replace(/^https?:\/\/[^/]+/i, '').split('?')[0].trim().replace(/\/$/, '') || '/';
 }
 function queryOf(url) {
   const raw = typeof url === 'string' ? url : url?.raw || '';
@@ -115,7 +116,7 @@ for (const [index, guide] of guides.entries()) {
         }
       }
       const notes = override?.reason ? [override.reason] : [];
-      if (guide.system === 'oss') notes.push('OSS device access requires a separate OSS session and tenant; execution is unavailable unless connected.');
+      if (guide.system === 'oss') notes.push('OSS has its own sign-in, made when this connector is connected; it works only for a user OneBill has granted OSS access.');
       const operationId = add({ sourceId, system: guide.system, folder: folders.join('/'), name: item.name, method, path, queryParams: queryOf(request.url), body, description: text(request.description), notes });
       sourceIndex.push({ sourceId, system: guide.system, folder: folders.join('/'), name: item.name, operationId });
     }
